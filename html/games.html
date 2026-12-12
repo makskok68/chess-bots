@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ru" data-theme="light-purple">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Шахматы — Партии</title>
+<link rel="stylesheet" href="/index.css">
+<link rel="stylesheet" href="/games.css">
+</head>
+<body>
+<main class="games">
+  <header class="games__top">
+    <a class="games__back" href="/" aria-label="В меню">←</a>
+    <h1 class="games__title">Партии</h1>
+
+    <div class="filter">
+      <button type="button" class="icon-btn" id="filterBtn" aria-label="Фильтр" aria-haspopup="menu" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18l-7 8v5.5L10 21v-8L3 5z"/></svg>
+      </button>
+      <div class="filter-drawer" id="filterDrawer" role="menu" hidden>
+        <div class="filter-drawer__bar"></div>
+        <div class="filter-drawer__panel">
+          <div class="filter-group">
+            <div class="filter-group__label">Белые</div>
+            <div class="filter-opts" data-filter="white">
+              <button type="button" data-value="any" class="is-active">Любые</button>
+              <button type="button" data-value="human">Человек</button>
+              <button type="button" data-value="bot">Бот</button>
+            </div>
+          </div>
+          <div class="filter-group">
+            <div class="filter-group__label">Чёрные</div>
+            <div class="filter-opts" data-filter="black">
+              <button type="button" data-value="any" class="is-active">Любые</button>
+              <button type="button" data-value="human">Человек</button>
+              <button type="button" data-value="bot">Бот</button>
+            </div>
+          </div>
+          <div class="filter-group">
+            <div class="filter-group__label">Полных ходов не более</div>
+            <div class="filter-opts" data-filter="moves">
+              <button type="button" data-value="any" class="is-active">Любые</button>
+              <button type="button" data-value="5">5</button>
+              <button type="button" data-value="10">10</button>
+              <button type="button" data-value="20">20</button>
+              <button type="button" data-value="40">40</button>
+            </div>
+          </div>
+          <button type="button" class="filter-reset" id="filterReset">Сбросить фильтр</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="games__list" id="gamesList"></div>
+  <p class="games__empty" id="gamesEmpty" hidden>Сохранённых партий пока нет — сыграйте первую.</p>
+  <p class="games__empty" id="gamesNoMatch" hidden>Под фильтр ничего не попало.</p>
+</main>
+<script src="/games.js"></script>
+</body>
+</html>

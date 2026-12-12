@@ -1,0 +1,151 @@
+/* ===== layout ===== */
+.games {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 28px 20px 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.games__top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.games__back {
+  width: 40px; height: 40px;
+  display: grid; place-items: center;
+  border-radius: 50%;
+  color: var(--on-surface-variant);
+  text-decoration: none;
+  font-size: 1.2rem;
+  transition: background .15s, color .15s;
+}
+.games__back:hover { background: var(--surface-variant); color: var(--on-surface); }
+.games__title { margin: 0; font-size: 1.6rem; font-weight: 500; flex: 1; }
+
+/* ===== карточка партии ===== */
+.game-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px 14px 20px;
+  background: var(--surface-container);
+  border-radius: var(--radius-s);
+  cursor: pointer;
+  transition: box-shadow .15s, transform .12s;
+  overflow: hidden;
+}
+.game-card::before {
+  content: "";
+  position: absolute;
+  left: 0; top: 10px; bottom: 10px;
+  width: 4px;
+  border-radius: 0 4px 4px 0;
+  background: var(--primary);
+}
+.game-card:hover { box-shadow: var(--elev-2); transform: translateY(-1px); }
+.game-card:active { transform: translateY(0); }
+.game-card__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+}
+.game-card__id {
+  font-family: monospace;
+  font-size: .85rem;
+  color: var(--on-surface-variant);
+}
+.game-card__result { font-weight: 500; font-size: .92rem; }
+.game-card__result.is-playing { color: var(--primary); }
+.game-card__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: .88rem;
+  color: var(--on-surface-variant);
+}
+.game-card__side b { color: var(--on-surface); font-weight: 500; }
+
+.games__empty {
+  margin: 24px 0;
+  text-align: center;
+  color: var(--on-surface-variant);
+}
+.games__empty[hidden] { display: none; }
+
+/* ===== фильтр: иконка + выезжающее меню ===== */
+.filter { position: relative; }
+.filter-drawer {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 30;
+  width: max-content;
+  min-width: 240px;
+  max-width: 82vw;
+}
+.filter-drawer__bar {
+  height: 3px;
+  margin-left: auto;
+  border-radius: 3px;
+  background: var(--primary);
+  transform-origin: right;
+  animation: games-bar .18s ease-out both;
+}
+@keyframes games-bar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.filter-drawer__panel {
+  margin-top: 6px;
+  padding: 10px;
+  background: var(--surface-container);
+  border-radius: var(--radius-s);
+  box-shadow: var(--elev-2);
+  transform-origin: top right;
+  animation: games-panel .22s ease-out .14s both;
+}
+@keyframes games-panel { from { transform: scaleY(0); opacity: 0; } to { transform: scaleY(1); opacity: 1; } }
+.filter-drawer.is-closing .filter-drawer__bar { animation: games-bar-out .15s ease-in both; }
+.filter-drawer.is-closing .filter-drawer__panel { animation: games-panel-out .16s ease-in both; pointer-events: none; }
+@keyframes games-bar-out { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+@keyframes games-panel-out { from { transform: scaleY(1); opacity: 1; } to { transform: scaleY(0); opacity: 0; } }
+
+.filter-group { padding: 6px 4px; }
+.filter-group + .filter-group { border-top: 1px solid var(--outline-variant); }
+.filter-group__label {
+  font-size: .78rem;
+  letter-spacing: .04em;
+  color: var(--on-surface-variant);
+  margin-bottom: 6px;
+}
+.filter-opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.filter-opts button {
+  border: 0;
+  border-radius: 999px;
+  padding: 7px 12px;
+  background: transparent;
+  color: var(--on-surface);
+  font-size: .85rem;
+  cursor: pointer;
+  transition: background .15s, color .15s;
+}
+.filter-opts button:hover { background: var(--surface-variant); }
+.filter-opts button.is-active {
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+  font-weight: 500;
+}
+.filter-reset {
+  width: calc(100% - 8px);
+  margin: 6px 4px 2px;
+  padding: 9px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--primary);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background .15s;
+}
+.filter-reset:hover { background: var(--surface-variant); }

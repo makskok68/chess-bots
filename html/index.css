@@ -86,6 +86,14 @@ button { font: inherit; }
   font-size: .9rem;
 }
 .menu__error[hidden] { display: none; }
+.menu__footer {
+  margin-top: 4px;
+  text-align: center;
+  font-size: .8rem;
+  color: var(--on-surface-variant);
+}
+.menu__footer a { color: var(--primary); text-decoration: none; }
+.menu__footer a:hover { text-decoration: underline; }
 
 .field { display: flex; flex-direction: column; gap: 8px; position: relative; }
 .field__label {

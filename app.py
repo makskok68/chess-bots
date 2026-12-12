@@ -632,6 +632,7 @@ def game_summary(record):
         "black": _side_summary(record.get("black")),
         "ply": record.get("ply", 0),
         "status": record.get("status"),
+        "updated_at": record.get("updated_at", 0),
     }
 
 
