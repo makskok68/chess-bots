@@ -79,7 +79,7 @@ def score_risk(board, move):
         return LIMIT
     pv = PIECE_VALUES[piece.piece_type]
 
-    test = board.copy()
+    test = board.copy(stack=False)
     test.push(move)
     score = 0
 
@@ -100,7 +100,7 @@ def score_risk(board, move):
 
 def evaluate_after(board, move, our_color):
     """Грубый 1-ply: сделали ход, смотрим материальный итог после лучшего ответа соперника."""
-    test = board.copy()
+    test = board.copy(stack=False)
     test.push(move)
 
     if test.is_checkmate():

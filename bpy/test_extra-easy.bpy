@@ -36,7 +36,7 @@ def score_move(board, move):
     pv = PIECE_VALUES[piece.piece_type]
     score = 0
 
-    test = board.copy()
+    test = board.copy(stack=False)
     test.push(move)
 
     # 1. Висит / теряем материал в точке прилёта

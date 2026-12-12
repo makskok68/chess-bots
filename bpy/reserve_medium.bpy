@@ -60,7 +60,7 @@ def score_risk(board, move):
 
     imp = PIECE_IMPORTANCE[piece.piece_type]
     score = 0
-    test = board.copy()
+    test = board.copy(stack=False)
     test.push(move)
 
     attackers = test.attackers(not board.turn, move.to_square)
@@ -141,7 +141,7 @@ def pick_move(fen):
     for m, risk in zip(legal, risks):
         if risk > RISK_BAR:
             continue
-        test = board.copy()
+        test = board.copy(stack=False)
         test.push(m)
         scored.append((m, risk, value_after_our_move(test, our_color)))
 

@@ -95,7 +95,7 @@ def score_risk(board, move):
     imp = PIECE_IMPORTANCE[piece.piece_type]
     score = 0
 
-    test = board.copy()
+    test = board.copy(stack=False)
     test.push(move)
 
     attackers = test.attackers(not board.turn, move.to_square)
@@ -204,7 +204,7 @@ def pick_move(fen):
     scored = []
     for m in legal:
         risk = score_risk(board, m)
-        test = board.copy()
+        test = board.copy(stack=False)
         test.push(m)
         strength = _alpha_beta(test, our_color, DEPTH - 1, -INF, INF)
         scored.append((m, risk, strength))

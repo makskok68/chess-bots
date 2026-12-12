@@ -33,7 +33,7 @@ def score_move(board, move):
     imp = PIECE_IMPORTANCE[piece.piece_type]
     score = 0
 
-    test = board.copy()
+    test = board.copy(stack=False)
     test.push(move)
 
     attackers = test.attackers(not board.turn, move.to_square)
