@@ -38,9 +38,12 @@ TITLE = "Истинная королева"
 ICON = "queen"
 SUGAR_MOMMY = True
 
-# PNG-стикеры для чата: пути от корня сайта (html/). PNG появятся — дополнить список.
+# PNG-стикеры для чата: пути от корня сайта (html/).
 STICKERS = [
-    # "/assets/stickers/queen1.png",
+    "/assets/meme_slay.jpeg",
+    "/assets/meme_calmly.jpeg",
+    "/assets/meme_disaster-girl.jpg",
+    "/assets/meme_chess-disaster-girl.jpg",
 ]
 
 GIFT_POOL = [
