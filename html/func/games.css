@@ -24,6 +24,12 @@
 .games__back:hover { background: var(--surface-variant); color: var(--on-surface); }
 .games__title { margin: 0; font-size: 1.6rem; font-weight: 500; flex: 1; }
 
+#gamesList {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
 /* ===== карточка партии ===== */
 .game-card {
   position: relative;
