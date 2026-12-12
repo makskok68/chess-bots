@@ -502,8 +502,47 @@ def _gift_material_diff(board, color):
     return diff
 
 
+def _plural(n, one, few, many):
+    if n % 10 == 1 and n % 100 != 11:
+        return one
+    if n % 10 in (2, 3, 4) and not 12 <= n % 100 <= 14:
+        return few
+    return many
+
+
+def _buy_everything(board, color):
+    """Восстанавливает все потерянные фигуры цвета за счёт спонсора."""
+    counts = {}
+    for _, p in board.piece_map().items():
+        if p.color == color and p.piece_type != chess.KING:
+            counts[p.piece_type] = counts.get(p.piece_type, 0) + 1
+    full = {chess.PAWN: 8, chess.KNIGHT: 2, chess.BISHOP: 2, chess.ROOK: 2, chess.QUEEN: 1}
+    missing = []
+    for t, n in full.items():
+        missing += [t] * max(0, n - counts.get(t, 0))
+    if not missing:
+        return 0
+    missing.sort(key=lambda t: 0 if t == chess.PAWN else 1)
+    home1 = chess.BB_RANK_1 if color == chess.WHITE else chess.BB_RANK_8
+    home2 = chess.BB_RANK_2 if color == chess.WHITE else chess.BB_RANK_7
+    slots = ([sq for sq in chess.SquareSet(home2) if board.piece_at(sq) is None]
+             + [sq for sq in chess.SquareSet(home1) if board.piece_at(sq) is None])
+    restored = 0
+    for sq in slots:
+        if not missing:
+            break
+        t = missing[0]
+        if t == chess.PAWN and sq not in chess.SquareSet(home2):
+            continue
+        board.set_piece_at(sq, chess.Piece(t, color))
+        missing.pop(0)
+        restored += 1
+    return restored
+
+
 def sugar_mommy(g, seq):
-    """Истинная королева покупает проигрывающему человеку ферзя."""
+    """Истинная королева покупает проигрывающему человеку фигуры.
+    Минус 9+ — покупает ферзя. Минус 20+ — скупает всё потерянное."""
     centry = _commentators.get(g.get("commentator_key"))
     if not centry or not getattr(centry["module"], "SUGAR_MOMMY", False):
         return
@@ -515,10 +554,25 @@ def sugar_mommy(g, seq):
             continue
         if b.turn != color:
             continue
-        if _gift_material_diff(b, color) > -9:
+        diff = _gift_material_diff(b, color)
+        if diff > -9:
             continue
         if seq - g.get("last_gift_seq", -100) < 10:
             continue
+        if diff <= -20:
+            restored = _buy_everything(b, color)
+            if not restored:
+                return
+            g["last_gift_seq"] = seq
+            add_notice(g, f"💅 {centry['title']} купила тебе всё заново "
+                          f"({restored} {_plural(restored, 'фигуру', 'фигуры', 'фигур')})")
+            pool = getattr(centry["module"], "GIFT_ALL_POOL", None) or ["Я купила всё 💅"]
+            title = centry["title"]
+            comment = random.choice(pool).replace("{n}", str(restored)).replace("{title}", title)
+            g["last_comment"] = comment
+            g["last_comment_seq"] = seq
+            g["comments"] = (g.get("comments") or [])[-199:] + [{"ply": seq, "text": comment}]
+            return
         home_rank = chess.BB_RANK_1 if color == chess.WHITE else chess.BB_RANK_8
         empties = [sq for sq in chess.SquareSet(home_rank) if b.piece_at(sq) is None]
         if not empties:
