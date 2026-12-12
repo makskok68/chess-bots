@@ -4,15 +4,15 @@ if (!gameId) location.href = '/';
 
 const boardEl   = document.getElementById('board');
 const historyEl = document.getElementById('history');
-const statusEl  = document.getElementById('status');
+const chipEl    = document.getElementById('turnChip');
 const toastsEl  = document.getElementById('toasts');
-const commEl    = document.getElementById('commentator');
-const bubbleEl  = document.getElementById('commentBubble');
+const chatBtn   = document.getElementById('chatBtn');
+const chatBadge = document.getElementById('chatBadge');
+const chatSheet = document.getElementById('chatSheet');
+const chatLog   = document.getElementById('chatLog');
 
 document.documentElement.dataset.theme =
   localStorage.getItem('chess.theme') || 'light-purple';
-
-const BUBBLE_HIDE_MS = 5000;
 
 let state = null;
 let shownNotices = 0;
@@ -23,8 +23,10 @@ let pendingPromotion = null;
 let lastHistoryLen = -1;
 let pollTimer = null;
 
-let lastComment = null;
-let bubbleHideTimer = null;
+let seenComments = 0;
+let chatCloseTimer = null;
+let moveTimes = [];
+let spamTimer = null;
 
 /* ================== FEN / квадраты ================== */
 const PIECE_GLYPH = { p:'♟', n:'♞', b:'♝', r:'♜', q:'♛', k:'♚' };
@@ -153,7 +155,7 @@ function draw() {
   const targets = new Set();
   for (const uci of legalMoves) targets.add(squareIndex(uci.slice(2, 4)));
   renderBoard(parsed, selectedSquare, targets, checkSquare(parsed));
-  updateStatus();
+  updateChip();
   renderHistory();
 }
 
@@ -167,22 +169,24 @@ function myColor() {
   return null;
 }
 
-function updateStatus() {
-  statusEl.classList.remove('is-over');
+function updateChip() {
+  chipEl.hidden = false;
+  chipEl.classList.remove('is-over');
   if (state.status === 'finished') {
-    let txt = 'Партия окончена';
-    if (state.result === '1-0') txt += ' — победа белых';
-    else if (state.result === '0-1') txt += ' — победа чёрных';
-    else if (state.result === '1/2-1/2') txt += ' — ничья';
-    statusEl.textContent = txt;
-    statusEl.classList.add('is-over');
+    let txt = 'Ничья';
+    if (state.result === '1-0') txt = 'Победа белых';
+    else if (state.result === '0-1') txt = 'Победа чёрных';
+    chipEl.textContent = txt;
+    chipEl.classList.add('is-over');
     return;
   }
   const side = state.turn === 'w' ? 'белых' : 'чёрных';
   const who = state.turn === 'w' ? state.white : state.black;
-  if (who.type === 'bot') statusEl.textContent = `Ход ${side} — бот думает…`;
-  else if (myColor() === state.turn) statusEl.textContent = `Ваш ход (${side})`;
-  else statusEl.textContent = `Ход ${side}`;
+  let txt = `Ход ${side}`;
+  if (who.type === 'bot') txt += ' — бот думает…';
+  else if (myColor() === state.turn) txt = `Ваш ход (${side})`;
+  chipEl.textContent = txt;
+  chipEl.dataset.turn = state.turn;
 }
 
 /* ================== История ================== */
@@ -220,41 +224,72 @@ function addToast(text) {
   }, 3500);
 }
 
-/* ================== Комментатор ================== */
-function scheduleBubbleHide() {
-  if (bubbleHideTimer) clearTimeout(bubbleHideTimer);
-  bubbleHideTimer = setTimeout(() => {
-    bubbleEl.classList.remove('is-visible');
-    bubbleHideTimer = null;
-  }, BUBBLE_HIDE_MS);
+/* ================== Чат комментатора ================== */
+function commentByPly() {
+  const map = {};
+  for (const c of (state && state.comments) || []) map[c.ply] = c.text;
+  return map;
 }
 
-function showComment(text) {
-  if (!commEl) return;
-  if (commEl.hidden) return;
-
-  if (!text) {
-    // нет нового текста — просто перезапускаем таймер (пузырь ещё виден)
-    if (bubbleEl.classList.contains('is-visible')) scheduleBubbleHide();
+function renderChat() {
+  chatLog.innerHTML = '';
+  const list = (state && state.history) || [];
+  const cmts = commentByPly();
+  if (!list.length) {
+    const p = document.createElement('p');
+    p.className = 'chat-log__empty';
+    p.textContent = 'Партия ещё не начата.';
+    chatLog.appendChild(p);
     return;
   }
-
-  bubbleEl.textContent = text;
-  bubbleEl.classList.add('is-visible');
-  scheduleBubbleHide();
+  list.forEach((san, i) => {
+    const sys = document.createElement('div');
+    sys.className = 'chat-log__sys';
+    sys.textContent = `${i / 2 + 1}${i % 2 === 0 ? '.' : '…'} ${san}`;
+    chatLog.appendChild(sys);
+    const text = cmts[i + 1];
+    if (text) {
+      const msg = document.createElement('div');
+      msg.className = 'chat-log__msg';
+      msg.textContent = text;
+      chatLog.appendChild(msg);
+    }
+  });
+  chatLog.scrollTop = chatLog.scrollHeight;
 }
 
-function updateCommentator() {
-  if (!commEl) return;
-  const hasCommentator = !!(state && state.commentator);
-  commEl.hidden = !hasCommentator;
-  if (!hasCommentator) {
-    bubbleEl.classList.remove('is-visible');
-    return;
+function setChatOpen(open) {
+  clearTimeout(chatCloseTimer);
+  if (open) {
+    chatSheet.classList.remove('is-closing');
+    chatSheet.hidden = false;
+    chatBadge.hidden = true;
+    renderChat();
+  } else {
+    chatSheet.classList.add('is-closing');
+    chatCloseTimer = setTimeout(() => {
+      chatSheet.classList.remove('is-closing');
+      chatSheet.hidden = true;
+    }, 200);
   }
-  if (state.comment && state.comment !== lastComment) {
-    lastComment = state.comment;
-    showComment(state.comment);
+}
+
+chatBtn.addEventListener('click', () => setChatOpen(chatSheet.hidden));
+document.getElementById('chatClose').addEventListener('click', () => setChatOpen(false));
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !chatSheet.hidden) setChatOpen(false);
+});
+
+/* спам-детектор: 5+ ходов за 5 секунд — чип сереет на 10 секунд */
+function noteMoves(prevLen, newLen) {
+  if (newLen <= prevLen) return;
+  const now = Date.now();
+  for (let i = prevLen; i < newLen; i++) moveTimes.push(now);
+  moveTimes = moveTimes.filter(t => now - t <= 5000);
+  if (moveTimes.length >= 5) {
+    chipEl.classList.add('is-spam');
+    clearTimeout(spamTimer);
+    spamTimer = setTimeout(() => chipEl.classList.remove('is-spam'), 10000);
   }
 }
 
@@ -360,13 +395,24 @@ function applyState(s) {
   else if (s.turn === 'black') s.turn = 'b';
 
   const notices = s.notices || [];
+  const prevLen = state ? state.history.length : 0;
   if (initialLoad) {
     shownNotices = notices.length;
+    seenComments = (s.comments || []).length;
     initialLoad = false;
   } else {
     while (shownNotices < notices.length) addToast(notices[shownNotices++]);
   }
   state = s;
+  noteMoves(prevLen, s.history.length);
+  if ((s.comments || []).length > seenComments) {
+    if (chatSheet.hidden) {
+      chatBadge.hidden = false;
+      chatBadge.textContent = String(Math.min(9, s.comments.length - seenComments));
+    }
+    seenComments = s.comments.length;
+    if (!chatSheet.hidden) renderChat();
+  }
 
   if (state.status !== 'playing' || state.turn !== myColor()) {
     selectedSquare = null;
@@ -382,8 +428,9 @@ async function poll() {
     const res = await fetch(`/api/game/${gameId}`);
     if (res.status === 404) {
       clearInterval(pollTimer);
-      statusEl.textContent = 'Партия не найдена';
-      statusEl.classList.add('is-over');
+      chipEl.hidden = false;
+      chipEl.textContent = 'Партия не найдена';
+      chipEl.classList.add('is-over');
       return;
     }
     if (!res.ok) return;

@@ -11,23 +11,37 @@
 <main class="game">
   <header class="game__top">
     <a class="game__back" href="/" aria-label="В меню">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
     </a>
-    <div class="game__status" id="status">Загрузка…</div>
   </header>
+
+  <div class="turn-chip" id="turnChip" data-turn="w" hidden></div>
 
   <div class="history" id="history" aria-label="История ходов"></div>
 
   <div class="board" id="board"></div>
 
-  <!-- Комментатор -->
-  <div class="commentator" id="commentator" hidden>
-    <img class="commentator__pawn" src="/assets/c_white.png" alt="">
-    <div class="commentator__bubble" id="commentBubble"></div>
-  </div>
-
   <div class="toasts" id="toasts" aria-live="polite"></div>
 </main>
+
+<button type="button" class="chat-fab" id="chatBtn" aria-label="Комментарии">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2z"/></svg>
+  <span class="chat-fab__badge" id="chatBadge" hidden></span>
+</button>
+
+<div class="chat-sheet" id="chatSheet" hidden>
+  <div class="chat-sheet__bar"></div>
+  <div class="chat-sheet__panel">
+    <header class="chat-sheet__head">
+      <img class="chat-sheet__pawn" src="/assets/c_white.png" alt="">
+      <div class="chat-sheet__title">Комментатор</div>
+      <button type="button" class="chat-sheet__close" id="chatClose" aria-label="Закрыть">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+      </button>
+    </header>
+    <div class="chat-sheet__log" id="chatLog"></div>
+  </div>
+</div>
 <script src="/chess/game.js"></script>
 </body>
 </html>

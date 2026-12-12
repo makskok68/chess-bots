@@ -32,21 +32,6 @@
   fill: currentColor;
 }
 .game__back:hover { filter: brightness(.95); }
-.game__status {
-  flex: 1 1 auto;
-  padding: 10px 14px;
-  border-radius: var(--radius-s);
-  background: var(--surface-variant);
-  color: var(--on-surface);
-  font-size: .95rem;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.game__status.is-over {
-  background: var(--primary-container);
-  color: var(--on-primary-container);
-  font-weight: 500;
-}
-
 /* ===== История ходов ===== */
 .history {
   display: flex;
@@ -175,65 +160,157 @@
   pointer-events: none;
 }
 
-/* ===== Комментатор ===== */
-.commentator {
-  display: flex;
-  align-items: flex-end;
-  gap: 10px;
-  padding: 4px 2px;
-  min-height: 64px;
+/* ===== Чей ход ===== */
+.turn-chip {
+  position: fixed;
+  top: 12px; right: 12px;
+  z-index: 40;
+  padding: 10px 14px;
+  border-radius: var(--radius-m);
+  border: 1.5px solid var(--outline-variant);
+  font-size: .85rem;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background .3s ease, color .3s ease, border-color .3s ease;
 }
-.commentator[hidden] { display: none; }
+.turn-chip[data-turn="w"] { background: #FFFFFF; color: #111111; }
+.turn-chip[data-turn="b"] { background: #111111; color: #FFFFFF; border-color: #111111; }
+.turn-chip.is-over {
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+  border-color: transparent;
+}
+.turn-chip.is-spam {
+  background: var(--outline-variant);
+  color: var(--on-surface-variant);
+  border-color: transparent;
+  transition: background 1s ease, color 1s ease, border-color 1s ease;
+}
+.turn-chip[hidden] { display: none; }
 
-.commentator__pawn {
-  flex: 0 0 64px;
+/* ===== Кнопка чата ===== */
+.chat-fab {
+  position: fixed;
+  left: 16px; bottom: 16px;
+  width: 52px; height: 52px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--primary);
+  color: var(--on-primary);
+  box-shadow: var(--elev-2);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  z-index: 60;
+  transition: transform .12s, box-shadow .15s;
+}
+.chat-fab:hover { box-shadow: var(--elev-3); }
+.chat-fab:active { transform: scale(.94); }
+.chat-fab svg { width: 24px; height: 24px; fill: currentColor; display: block; }
+.chat-fab__badge {
+  position: absolute;
+  top: -3px; right: -3px;
+  min-width: 18px; height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #B3261E;
+  color: #FFFFFF;
+  font-size: .7rem;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+}
+.chat-fab__badge[hidden] { display: none; }
+
+/* ===== Шторка комментариев ===== */
+.chat-sheet { position: fixed; inset: 0; z-index: 100; }
+.chat-sheet[hidden] { display: none; }
+.chat-sheet__bar {
+  height: 3px;
   width: 64px;
-  height: 64px;
+  margin: 0 auto;
+  border-radius: 0 0 3px 3px;
+  background: var(--primary);
+  animation: sheet-bar .18s ease-out both;
+}
+@keyframes sheet-bar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.chat-sheet__panel {
+  height: calc(100% - 3px);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  animation: sheet-in .25s ease-out both;
+}
+@keyframes sheet-in { from { transform: translateY(100%); } to { transform: translateY(0); } }
+.chat-sheet.is-closing .chat-sheet__panel { animation: sheet-out .2s ease-in both; pointer-events: none; }
+@keyframes sheet-out { from { transform: translateY(0); } to { transform: translateY(100%); } }
+.chat-sheet__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--outline-variant);
+}
+.chat-sheet__pawn {
+  width: 36px; height: 36px;
   object-fit: contain;
-  filter: drop-shadow(0 2px 4px rgba(0,0,0,.25));
-  image-rendering: auto;
   user-select: none;
   pointer-events: none;
 }
-
-.commentator__bubble {
-  position: relative;
-  flex: 0 1 auto;
-  max-width: calc(100% - 80px);
+.chat-sheet__title { flex: 1; font-weight: 500; }
+.chat-sheet__close {
+  width: 40px; height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--surface-variant);
+  color: var(--on-surface);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: background .15s;
+}
+.chat-sheet__close:hover { background: var(--outline-variant); }
+.chat-sheet__close svg { width: 20px; height: 20px; fill: currentColor; }
+.chat-sheet__log {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px 14px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.chat-log__sys {
+  align-self: center;
+  max-width: 90%;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--surface-variant);
+  color: var(--on-surface-variant);
+  font-size: .78rem;
+  font-family: "Roboto Mono", ui-monospace, monospace;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 90%;
+}
+.chat-log__msg {
+  align-self: flex-start;
+  max-width: 85%;
   padding: 10px 14px;
   border-radius: 16px;
+  border-top-left-radius: 4px;
   background: var(--surface-container);
   color: var(--on-surface);
-  font-size: .95rem;
+  font-size: .92rem;
   line-height: 1.35;
-  box-shadow: var(--elev-2);
+  box-shadow: var(--elev-1);
   white-space: pre-wrap;
   word-break: break-word;
-  opacity: 0;
-  transform: translateY(4px);
-  transition: opacity .18s ease-out, transform .18s ease-out;
+  animation: chat-msg-in .18s ease-out both;
 }
-.commentator__bubble.is-visible {
-  opacity: 1;
-  transform: translateY(0);
+@keyframes chat-msg-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.chat-log__empty {
+  margin: auto;
+  text-align: center;
+  color: var(--on-surface-variant);
 }
-/* хвостик слева */
-.commentator__bubble::before {
-  content: "";
-  position: absolute;
-  left: -7px;
-  bottom: 14px;
-  width: 14px;
-  height: 14px;
-  background: var(--surface-container);
-  transform: rotate(45deg);
-  border-radius: 2px;
-  box-shadow: -1px 1px 2px rgba(0,0,0,.08);
-}
-.commentator__bubble:empty {
-  display: none;
-}
-.commentator__bubble:empty::before { display: none; }
 
 /* ===== Тосты ===== */
 .toasts {

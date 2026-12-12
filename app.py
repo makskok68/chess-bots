@@ -454,6 +454,7 @@ def _commentator_worker(g, seq, fen_before, uci, history_before, mover_side, mov
     if result and seq > g.get("last_comment_seq", 0):
         g["last_comment"] = result
         g["last_comment_seq"] = seq
+        g["comments"] = (g.get("comments") or [])[-199:] + [{"ply": seq, "text": result}]
 
 
 def spawn_commentator(g, seq, fen_before, uci, history_before, mover_side, mover_spec):
@@ -499,6 +500,7 @@ def state(g):
         "notices": g["notices"],
         "bot_delay": g["bot_delay"],
         "comment": g.get("last_comment"),
+        "comments": list(g.get("comments") or []),
         "commentator": ckey,
         "commentator_name": cname,
         "legal_moves": [m.uci() for m in b.legal_moves] if g["status"] == "playing" else [],
@@ -610,6 +612,7 @@ def _game_from_record(record):
         "last_comment": None,
         "last_comment_seq": 0,
         "move_seq": 0,
+        "comments": [],
         "_restored": True,
     }
     return g
@@ -765,6 +768,7 @@ def api_new_game():
         "last_comment": None,
         "last_comment_seq": 0,
         "move_seq": 0,
+        "comments": [],
     }
     _games[g["id"]] = g
     save_game(g)
