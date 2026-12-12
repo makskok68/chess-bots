@@ -38,13 +38,21 @@ TITLE = "Истинная королева"
 ICON = "queen"
 SUGAR_MOMMY = True
 
-# PNG-стикеры для чата: пути от корня сайта (html/).
-STICKERS = [
-    "/assets/meme_slay.jpeg",
-    "/assets/meme_calmly.jpeg",
-    "/assets/meme_disaster-girl.jpg",
-    "/assets/meme_chess-disaster-girl.jpg",
-]
+# Стикеры по событию (ключ → путь от корня сайта html/).
+# blunder_h  — человек сделал объективно плохой ход
+# blunder_b  — бот сделал плохой ход
+# slay       — человек ответил на мощный ход бота мощным ходом
+# calmly     — человек в глубоком минусе (она покупает ферзя/всё/победу)
+# gift/victory/swap — ключи сервера для её финансовых операций
+STICKERS = {
+    "blunder_h": "/assets/meme_chess-disaster-girl.jpg",
+    "blunder_b": "/assets/meme_disaster-girl.jpg",
+    "slay": "/assets/meme_slay.jpeg",
+    "calmly": "/assets/meme_calmly.jpeg",
+    "gift": "/assets/meme_calmly.jpeg",
+    "victory": "/assets/meme_disaster-girl.jpg",
+    "swap": "/assets/meme_calmly.jpeg",
+}
 
 GIFT_POOL = [
     "Так. Вижу, что ферзя ты потеряла. Покупаю тебе нового 💅 Отблагодаришь пешками 💸",
@@ -263,4 +271,13 @@ def comment(fen_before, last_move_uci, history, context=None):
         hung_type = new_hanging[0][1].piece_type if new_hanging else chess.PAWN
         phrase = phrase.replace('{piece}', PIECE_NAMES_UK.get(hung_type, 'фигуру'))
 
+    sticker = None
+    mover_is_human = context.get('mover') == 'human'
+    if cat in ('die', 'stupid'):
+        sticker = STICKERS.get('blunder_h' if mover_is_human else 'blunder_b')
+    elif cat == 'praise' and context.get('prev_capture_val', 0) >= 3:
+        sticker = STICKERS.get('slay')
+
+    if sticker:
+        return {'text': phrase, 'sticker': sticker}
     return phrase

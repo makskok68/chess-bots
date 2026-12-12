@@ -440,12 +440,11 @@ def _build_context(g, mover_side, mover_spec):
     }
 
 
-def _run_commentator(g, fen_before, uci, history_before, mover_side, mover_spec):
+def _run_commentator(g, fen_before, uci, history_before, mover_side, mover_spec, ctx):
     key = g.get("commentator_key")
     if not key or key not in _commentators:
         return None
     entry = _commentators[key]
-    ctx = _build_context(g, mover_side, mover_spec)
     try:
         return entry["module"].comment(fen_before, uci, history_before, ctx)
     except Exception as e:
@@ -453,18 +452,26 @@ def _run_commentator(g, fen_before, uci, history_before, mover_side, mover_spec)
         return None
 
 
-def _commentator_worker(g, seq, fen_before, uci, history_before, mover_side, mover_spec):
-    result = _run_commentator(g, fen_before, uci, history_before, mover_side, mover_spec)
+def _commentator_worker(g, seq, fen_before, uci, history_before, mover_side, mover_spec, ctx):
+    result = _run_commentator(g, fen_before, uci, history_before, mover_side, mover_spec, ctx)
     if result and seq > g.get("last_comment_seq", 0):
-        g["last_comment"] = result
+        if isinstance(result, dict):
+            entry = {"ply": seq, "text": result.get("text")}
+            if result.get("sticker"):
+                entry["sticker"] = result["sticker"]
+        else:
+            entry = {"ply": seq, "text": result}
+        if not entry["text"]:
+            return
+        g["last_comment"] = entry["text"]
         g["last_comment_seq"] = seq
-        g["comments"] = (g.get("comments") or [])[-199:] + [{"ply": seq, "text": result}]
+        g["comments"] = (g.get("comments") or [])[-199:] + [entry]
 
 
-def spawn_commentator(g, seq, fen_before, uci, history_before, mover_side, mover_spec):
+def spawn_commentator(g, seq, fen_before, uci, history_before, mover_side, mover_spec, ctx):
     threading.Thread(
         target=_commentator_worker,
-        args=(g, seq, fen_before, uci, history_before, mover_side, mover_spec),
+        args=(g, seq, fen_before, uci, history_before, mover_side, mover_spec, ctx),
         daemon=True,
     ).start()
 
@@ -510,35 +517,36 @@ def _plural(n, one, few, many):
     return many
 
 
-def _stickers_for(centry):
-    paths = getattr(centry["module"], "STICKERS", None) or []
-    out = []
-    for p in paths:
-        rel = p.lstrip("/") if isinstance(p, str) else None
-        if rel and (HTML_DIR / rel).is_file():
-            out.append(p)
-    return out
+def _sticker(centry, key):
+    mapping = getattr(centry["module"], "STICKERS", None) or {}
+    if not isinstance(mapping, dict):
+        return None
+    p = mapping.get(key)
+    if p and (HTML_DIR / p.lstrip("/")).is_file():
+        return p
+    return None
 
 
-def _queen_comment(g, seq, centry, pool, stickers, **subs):
+def _queen_comment(g, seq, centry, pool, sticker_key, **subs):
     text = random.choice(pool)
     for k, v in subs.items():
         text = text.replace("{" + k + "}", str(v))
     entry = {"ply": seq, "text": text}
-    if stickers:
-        entry["sticker"] = random.choice(stickers)
+    st = _sticker(centry, sticker_key)
+    if st:
+        entry["sticker"] = st
     g["last_comment"] = text
     g["last_comment_seq"] = seq
     g["comments"] = (g.get("comments") or [])[-199:] + [entry]
 
 
-def _buy_victory(g, seq, centry, stickers, color):
+def _buy_victory(g, seq, centry, color):
     result = "1-0" if color == chess.WHITE else "0-1"
     finish(g, result)
     add_notice(g, f"💅 {centry['title']} просто купила тебе победу. Чек оплатой с бриллиантов.")
     _queen_comment(g, seq, centry,
                    getattr(centry["module"], "VICTORY_POOL", None) or ["Я купила победу 💅"],
-                   stickers, title=centry["title"])
+                   "victory", title=centry["title"])
 
 
 def _buy_everything(board, color):
@@ -583,13 +591,12 @@ def sugar_mommy(g, seq):
     if g["status"] != "playing":
         return
     b = g["board"]
-    stickers = _stickers_for(centry)
 
     for color, side in ((chess.WHITE, g["white"]), (chess.BLACK, g["black"])):
         if side.get("type") != "human" or b.turn != color:
             continue
         if _gift_material_diff(b, color) <= -25:
-            _buy_victory(g, seq, centry, stickers, color)
+            _buy_victory(g, seq, centry, color)
             return
 
     for color, side in ((chess.WHITE, g["white"]), (chess.BLACK, g["black"])):
@@ -611,7 +618,7 @@ def sugar_mommy(g, seq):
                           f"({restored} {_plural(restored, 'фигуру', 'фигуры', 'фигур')})")
             _queen_comment(g, seq, centry,
                            getattr(centry["module"], "GIFT_ALL_POOL", None) or ["Я купила всё 💅"],
-                           stickers, n=restored, title=centry["title"])
+                           "gift", n=restored, title=centry["title"])
             return
         home_rank = chess.BB_RANK_1 if color == chess.WHITE else chess.BB_RANK_8
         empties = [sq for sq in chess.SquareSet(home_rank) if b.piece_at(sq) is None]
@@ -625,7 +632,7 @@ def sugar_mommy(g, seq):
         add_notice(g, f"💅 {centry['title']} купила тебе ферзя ({chess.square_name(sq)})")
         _queen_comment(g, seq, centry,
                        getattr(centry["module"], "GIFT_POOL", None) or ["Купила тебе ферзя 💅"],
-                       stickers)
+                       "gift")
         return
 
     if g["status"] != "playing":
@@ -657,7 +664,7 @@ def sugar_mommy(g, seq):
                           f"({chess.square_name(a)} ↔ {chess.square_name(c)})")
             _queen_comment(g, seq, centry,
                            getattr(centry["module"], "SWAP_POOL", None) or ["Я поменяла врагу позицию 💅"],
-                           stickers, title=centry["title"])
+                           "swap", title=centry["title"])
             return
         b.set_piece_at(a, pa)
         b.set_piece_at(c, pc)
@@ -837,13 +844,20 @@ def apply_move(g, move):
 
     san = b.san(move)
     g["history_san"].append(san)
+    captured = b.piece_at(move.to_square)
+    prev_capture_val = g.get("cur_capture_val", 0)
     b.push(move)
     g["last_move_at"] = time.time()
 
     if g.get("commentator_key"):
         g["move_seq"] = g.get("move_seq", 0) + 1
+        ctx = _build_context(g, mover_side, mover_spec)
+        ctx["prev_capture_val"] = prev_capture_val
+        g["cur_capture_val"] = (_GIFT_PIECE_VALUES.get(captured.piece_type, 0)
+                                if captured else 0)
         sugar_mommy(g, g["move_seq"])
-        spawn_commentator(g, g["move_seq"], fen_before, uci, history_before, mover_side, mover_spec)
+        spawn_commentator(g, g["move_seq"], fen_before, uci, history_before,
+                          mover_side, mover_spec, ctx)
 
     if b.is_game_over():
         if b.is_checkmate():
