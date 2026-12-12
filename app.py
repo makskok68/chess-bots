@@ -488,6 +488,55 @@ def add_notice(g, text):
     g["notices"] = g["notices"][-20:]
 
 
+_GIFT_PIECE_VALUES = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3,
+                      chess.ROOK: 5, chess.QUEEN: 9}
+
+
+def _gift_material_diff(board, color):
+    diff = 0
+    for _, p in board.piece_map().items():
+        if p.piece_type == chess.KING:
+            continue
+        v = _GIFT_PIECE_VALUES[p.piece_type]
+        diff += v if p.color == color else -v
+    return diff
+
+
+def sugar_mommy(g, seq):
+    """Истинная королева покупает проигрывающему человеку ферзя."""
+    centry = _commentators.get(g.get("commentator_key"))
+    if not centry or not getattr(centry["module"], "SUGAR_MOMMY", False):
+        return
+    if g["status"] != "playing":
+        return
+    b = g["board"]
+    for color, side in ((chess.WHITE, g["white"]), (chess.BLACK, g["black"])):
+        if side.get("type") != "human":
+            continue
+        if b.turn != color:
+            continue
+        if _gift_material_diff(b, color) > -9:
+            continue
+        if seq - g.get("last_gift_seq", -100) < 10:
+            continue
+        home_rank = chess.BB_RANK_1 if color == chess.WHITE else chess.BB_RANK_8
+        empties = [sq for sq in chess.SquareSet(home_rank) if b.piece_at(sq) is None]
+        if not empties:
+            empties = [sq for sq in range(64) if b.piece_at(sq) is None]
+        if not empties:
+            return
+        sq = random.choice(empties)
+        b.set_piece_at(sq, chess.Piece(chess.QUEEN, color))
+        g["last_gift_seq"] = seq
+        add_notice(g, f"💅 {centry['title']} купила тебе ферзя ({chess.square_name(sq)})")
+        pool = getattr(centry["module"], "GIFT_POOL", None) or ["Купила тебе ферзя 💅"]
+        comment = random.choice(pool)
+        g["last_comment"] = comment
+        g["last_comment_seq"] = seq
+        g["comments"] = (g.get("comments") or [])[-199:] + [{"ply": seq, "text": comment}]
+        return
+
+
 def state(g):
     b = g["board"]
     ckey = g.get("commentator_key")
@@ -667,6 +716,7 @@ def apply_move(g, move):
 
     if g.get("commentator_key"):
         g["move_seq"] = g.get("move_seq", 0) + 1
+        sugar_mommy(g, g["move_seq"])
         spawn_commentator(g, g["move_seq"], fen_before, uci, history_before, mover_side, mover_spec)
 
     if b.is_game_over():
