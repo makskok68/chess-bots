@@ -13,8 +13,13 @@
   taunt       — соперник в минусе по материалу
   quiet       — тихий ход
 
-Фразы — в queen/phrases.json (свой каталог, чтобы не смешивался
-с пулами rbc/ других комментаторов). Категория = ключ пула.
+Фразы — в queen/*.json (свой каталог, чтобы не смешивался
+с пулами rbc/ других комментаторов). Загружаются все *.json,
+категория = ключ пула:
+  game.json         — mate, promotion, castle, capture, check, quiet
+  mistakes.json     — blunder_h, blunder_b, inaccuracy_h, inaccuracy_b
+  personality.json  — queens, taunt
+  money.json        — gift, gift_all, victory, swap (пулы sugar mommy)
 
 SUGAR_MOMMY = True — сервер после хода бота проверяет: если человек
 в минусе на целого ферзя (материал ≤ -9), она «покупает» ему ферзя
@@ -54,37 +59,32 @@ STICKERS = {
     "swap": "/assets/meme_calmly.jpeg",
 }
 
-GIFT_POOL = [
-    "Так. Вижу, что ферзя ты потеряла. Покупаю тебе нового 💅 Отблагодаришь пешками 💸",
-    "Держи ферзя, заюшь ✨ Это не подвиг. Это шопинг.",
-    "Ты в минусе на целого ферзя 🙄 Я уже оплатила замену. Куда-то. Не благодари 💅",
-    "Подарок от главной богатой суки: ферзь 💅 Он твой. Ты — моя. Пешки — мои тоже.",
-    "Купила тебе ферзя 🙄 И нет, это не благотворительность. Это инвестиция в моё развлечение.",
-]
+_phrases_cache = None
 
-GIFT_ALL_POOL = [
-    "Так, всё. Я купила всё. {n} фигур за мой счёт 💅 Доску тоже почти купила. Продолжаем, заюшь ✨",
-    "Ты просадила половину армии?! 🙄 Спокойно. Главная богатая сука уже всё оплатила 💸",
-    "Купила тебе {n} фигур 💅 Не благодарите. Хотя нет — благодарите. Я люблю благодарности.",
-    "Вид у тебя бедный, заюшь 🙄 Я всё выкупила заново ✨ Считай, это шопинг. Тебе идёт.",
-    "Минус {n} фигур? Мелочь 💅 Я трачу столько же на завтрак. Всё уже на доске, periodt.",
-]
 
-VICTORY_POOL = [
-    "Так, всё. Надоело смотреть. Я купила тебе победу 💅 Чек — с бриллиантов. Ты свободна ✨",
-    "Победа куплена, заюшь 💅 Не потому что ты плохо играла. Потому что я так сказала.",
-    "Минус 25 материала? Не смеши меня. Я покупаю победу 🙄 Корона уже едет 🚚💸",
-    "Я вмешалась. Победа твоя 💅 Могла вмешаться раньше, но шоу было отличное.",
-    "Решено: победа. Оплата прошла 🙄 Проигравший может уйти красиво. Уходи красиво, бот.",
-]
+def _load_phrases():
+    global _phrases_cache
+    if _phrases_cache is not None:
+        return _phrases_cache
+    _phrases_cache = {}
+    qdir = Path(__file__).parent / 'queen'
+    for f in sorted(qdir.glob('*.json')):
+        try:
+            data = json.loads(f.read_text(encoding='utf-8'))
+        except Exception:
+            continue
+        for cat, items in data.items():
+            if isinstance(items, list):
+                _phrases_cache.setdefault(cat, []).extend(items)
+    return _phrases_cache
 
-SWAP_POOL = [
-    "Минуточку 💅 Я только что оплатила врагу смену позиции. Он пока не в курсе. Мы в курсе.",
-    "Так, я подкупила пару фигур врага 🙄 Теперь они стоят где я сказала 💅",
-    "Ничего не видел(а)? Я просто переставила врагу фигуры. Деньги решают ✨",
-    "Смена позиции для врага, с любовью 💅 За мой счёт. Против него же. Ирония — мой вкус.",
-    "Я купила врагу новую расстановку 🙄 Пусть попробует доказать, что не рад.",
-]
+
+_PHRASES = _load_phrases()
+
+GIFT_POOL = _PHRASES.get('gift') or []
+GIFT_ALL_POOL = _PHRASES.get('gift_all') or []
+VICTORY_POOL = _PHRASES.get('victory') or []
+SWAP_POOL = _PHRASES.get('swap') or []
 
 SAMPLES = [
     "Всегда есть куда стремиться. Тебе в частности 💅",
@@ -118,25 +118,6 @@ SKIP_CHANCE = {
     'taunt': 0.15,
     'quiet': 0.55,
 }
-
-_phrases_cache = None
-
-
-def _load_phrases():
-    global _phrases_cache
-    if _phrases_cache is not None:
-        return _phrases_cache
-    _phrases_cache = {}
-    qdir = Path(__file__).parent / 'queen'
-    f = qdir / 'phrases.json'
-    try:
-        data = json.loads(f.read_text(encoding='utf-8'))
-        for cat, items in data.items():
-            if isinstance(items, list):
-                _phrases_cache.setdefault(cat, []).extend(items)
-    except Exception:
-        pass
-    return _phrases_cache
 
 
 def _hanging_after(board, color):
