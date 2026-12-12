@@ -228,29 +228,28 @@
 .chat-sheet[hidden] { display: none; }
 .chat-sheet__bar {
   position: absolute;
-  top: 20px;
-  left: 50%;
-  width: min(460px, calc(100% - 48px));
+  bottom: 20px;
+  left: 42px;
+  width: calc(100% - 66px);
   height: 4px;
   border-radius: 4px;
   background: var(--primary);
-  transform: translateX(-50%);
   transform-origin: left;
   animation: sheet-bar .22s ease-out both;
 }
-@keyframes sheet-bar { from { transform: translateX(-50%) scaleX(0); } to { transform: translateX(-50%) scaleX(1); } }
+@keyframes sheet-bar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 .chat-sheet.is-closing .chat-sheet__bar { animation: sheet-bar-out .16s ease-in both; }
-@keyframes sheet-bar-out { from { transform: translateX(-50%) scaleX(1); } to { transform: translateX(-50%) scaleX(0); } }
+@keyframes sheet-bar-out { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 .chat-sheet__panel {
   position: absolute;
-  left: 24px; right: 24px; top: 34px; bottom: 24px;
+  left: 24px; right: 24px; top: 24px; bottom: 34px;
   background: var(--surface-container);
   border-radius: var(--radius-m);
   box-shadow: var(--elev-3);
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  transform-origin: top center;
+  transform-origin: bottom center;
   animation: sheet-in .22s ease-out .16s both;
 }
 @keyframes sheet-in { from { transform: scaleY(.25); opacity: 0; } to { transform: none; opacity: 1; } }
