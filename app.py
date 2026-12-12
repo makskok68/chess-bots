@@ -586,14 +586,17 @@ def _load_game_record(gid):
 
 
 def _game_from_record(record):
-    board = chess.Board()
-    try:
-        board = chess.Board(record["fen"])
-        for san in record.get("history_san", []):
-            board.push_san(san)
-    except ValueError:
+    fen = record.get("fen")
+    if fen:
         try:
-            board = chess.Board(record["fen"])
+            board = chess.Board(fen)
+        except ValueError:
+            return None
+    else:
+        board = chess.Board()
+        try:
+            for san in record.get("history_san", []):
+                board.push_san(san)
         except ValueError:
             return None
 
