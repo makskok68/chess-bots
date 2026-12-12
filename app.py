@@ -351,6 +351,9 @@ def load_commentators():
             _commentators[p.stem] = {
                 "key": p.stem,
                 "name": getattr(mod, "NAME", p.stem),
+                "title": getattr(mod, "TITLE", getattr(mod, "NAME", p.stem)),
+                "icon": getattr(mod, "ICON", "pawn"),
+                "samples": list(getattr(mod, "SAMPLES", []) or []),
                 "rating": getattr(mod, "RATING", 0),
                 "module": mod,
             }
@@ -384,7 +387,8 @@ def latest_commentator_key():
 
 
 def commentator_list():
-    items = [{"key": c["key"], "name": c["name"], "rating": c["rating"]}
+    items = [{"key": c["key"], "name": c["name"], "title": c["title"],
+              "icon": c["icon"], "samples": c["samples"], "rating": c["rating"]}
              for c in _commentators.values()]
     items.sort(key=lambda x: _commentator_rank(x["key"]), reverse=True)
     return items
@@ -487,7 +491,10 @@ def add_notice(g, text):
 def state(g):
     b = g["board"]
     ckey = g.get("commentator_key")
-    cname = _commentators[ckey]["name"] if ckey in _commentators else None
+    centry = _commentators.get(ckey)
+    cname = centry["name"] if centry else None
+    ctitle = centry["title"] if centry else None
+    cicon = centry["icon"] if centry else None
     return {
         "id": g["id"],
         "fen": b.fen(),
@@ -503,6 +510,8 @@ def state(g):
         "comments": list(g.get("comments") or []),
         "commentator": ckey,
         "commentator_name": cname,
+        "commentator_title": ctitle,
+        "commentator_icon": cicon,
         "legal_moves": [m.uci() for m in b.legal_moves] if g["status"] == "playing" else [],
         "last_move": b.peek().uci() if b.move_stack else None,
     }

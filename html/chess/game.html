@@ -29,12 +29,15 @@
   <span class="chat-fab__badge" id="chatBadge" hidden></span>
 </button>
 
-<div class="chat-sheet" id="chatSheet" hidden>
+<div class="chat-sheet" id="chatSheet" data-icon="pawn" hidden>
   <div class="chat-sheet__bar"></div>
   <div class="chat-sheet__panel">
     <header class="chat-sheet__head">
-      <img class="chat-sheet__pawn" src="/assets/c_white.png" alt="">
-      <div class="chat-sheet__title">Токсичная Бывшая</div>
+      <span class="chat-sheet__pawn" aria-hidden="true">
+        <svg class="pawn-ic" viewBox="0 0 24 24"><path d="M12 2a3.2 3.2 0 0 1 2.1 5.6A6 6 0 0 1 17.6 13h-2.4l1.8 8H7l1.8-8H6.4a6 6 0 0 1 3.5-5.4A3.2 3.2 0 0 1 12 2z"/></svg>
+        <svg class="queen-ic" viewBox="0 0 24 24"><path d="M12 2.2a1.7 1.7 0 0 1 .9 3.14l1.9 4.06 3.4-2.6a1.7 1.7 0 1 1 1.3 1.9l-2.1 6.5H6.6l-2.1-6.5a1.7 1.7 0 1 1 1.3-1.9l3.4 2.6 1.9-4.06A1.7 1.7 0 0 1 12 2.2z"/><path d="M6.9 16.4h10.2L16.3 21H7.7z"/></svg>
+      </span>
+      <div class="chat-sheet__title" id="chatTitle">Токсичная Бывшая</div>
       <button type="button" class="chat-sheet__close" id="chatClose" aria-label="Закрыть">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
       </button>

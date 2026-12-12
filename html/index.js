@@ -316,6 +316,7 @@ delayMenu.querySelectorAll('li').forEach(li => {
 const commSelect      = document.getElementById('commentatorSelect');
 const commMenu        = commSelect.querySelector('.select__menu');
 const commValueLabel  = commSelect.querySelector('[data-label]');
+const commSamples     = document.getElementById('commSamples');
 const COMM_KEY = 'chess.commentator';
 let commentators = [];
 let commChosen = localStorage.getItem(COMM_KEY) || 'latest';
@@ -325,6 +326,20 @@ function setCommLabel(value) {
   if (value === 'latest') { commValueLabel.textContent = 'Последний'; return; }
   const c = commentators.find(x => x.key === value);
   commValueLabel.textContent = c ? c.name : 'Последний';
+}
+
+function renderCommSamples() {
+  const c = commentators.find(x => x.key === commChosen);
+  const samples = (c && Array.isArray(c.samples)) ? c.samples : [];
+  commSamples.innerHTML = '';
+  if (!samples.length) { commSamples.hidden = true; return; }
+  for (const s of samples) {
+    const d = document.createElement('div');
+    d.className = 'comm-samples__line';
+    d.textContent = s;
+    commSamples.appendChild(d);
+  }
+  commSamples.hidden = false;
 }
 
 function renderCommMenu() {
@@ -346,6 +361,7 @@ function renderCommMenu() {
       localStorage.setItem(COMM_KEY, commChosen);
       setCommLabel(commChosen);
       renderCommMenu();
+      renderCommSamples();
       closeDropdown(commSelect);
     });
     commMenu.appendChild(li);
@@ -366,6 +382,7 @@ async function loadCommentators() {
   }
   setCommLabel(commChosen);
   renderCommMenu();
+  renderCommSamples();
 }
 
 /* ================== Старт ================== */

@@ -96,6 +96,26 @@ button { font: inherit; }
 .menu__footer a:hover { text-decoration: underline; }
 
 .field { display: flex; flex-direction: column; gap: 8px; position: relative; }
+.comm-samples {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 14px;
+  border-radius: var(--radius-s);
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--primary) 25%, transparent);
+}
+.comm-samples[hidden] { display: none; }
+.comm-samples__line {
+  font-size: .85rem;
+  line-height: 1.4;
+  color: var(--on-surface-variant);
+}
+.comm-samples__line::before {
+  content: "♛ ";
+  color: var(--primary);
+  font-weight: 600;
+}
 .field__label {
   font-size: .82rem;
   color: var(--on-surface-variant);

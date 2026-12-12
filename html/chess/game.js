@@ -9,6 +9,7 @@ const toastsEl  = document.getElementById('toasts');
 const chatBtn   = document.getElementById('chatBtn');
 const chatBadge = document.getElementById('chatBadge');
 const chatSheet = document.getElementById('chatSheet');
+const chatTitle = document.getElementById('chatTitle');
 const chatLog   = document.getElementById('chatLog');
 
 document.documentElement.dataset.theme =
@@ -223,6 +224,8 @@ let lastFen = null;
 
 function draw() {
   if (!state) return;
+  if (state.commentator_title) chatTitle.textContent = state.commentator_title;
+  chatSheet.dataset.icon = state.commentator_icon || 'pawn';
   const parsed = parseFen(state.fen);
   const targets = new Set();
   for (const uci of legalMoves) targets.add(squareIndex(uci.slice(2, 4)));

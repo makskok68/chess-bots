@@ -266,7 +266,13 @@
   object-fit: contain;
   user-select: none;
   pointer-events: none;
+  display: grid;
+  place-items: center;
 }
+.chat-sheet__pawn svg { width: 30px; height: 30px; fill: var(--on-surface-variant); }
+.chat-sheet__pawn .queen-ic { display: none; }
+.chat-sheet[data-icon="queen"] .pawn-ic { display: none; }
+.chat-sheet[data-icon="queen"] .queen-ic { display: block; fill: var(--primary); }
 .chat-sheet__title { flex: 1; font-weight: 500; }
 .chat-sheet__close {
   width: 38px; height: 38px;
