@@ -133,6 +133,11 @@ button { font: inherit; }
   color: var(--outline-variant);
   user-select: none;
 }
+#testBotsTab, .bar-sep { animation: tab-in .25s ease-out; }
+@keyframes tab-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to   { opacity: 1; transform: none; }
+}
 
 /* ===== плашка тестовых ботов ===== */
 .chip {
@@ -145,10 +150,16 @@ button { font: inherit; }
   font-size: .9rem;
   cursor: pointer;
   user-select: none;
-  transition: border-radius .25s ease, box-shadow .15s, filter .15s;
+  transition: border-radius .25s ease, box-shadow .15s, filter .15s, transform .12s ease;
 }
 .chip:hover { filter: brightness(1.04); }
-.chip.is-on { border-radius: 999px; box-shadow: var(--elev-1); }
+.chip:active { transform: scale(.95); }
+.chip.is-on { border-radius: 999px; box-shadow: var(--elev-1); animation: chip-pop .25s ease; }
+@keyframes chip-pop {
+  0% { transform: scale(.94); }
+  60% { transform: scale(1.03); }
+  100% { transform: scale(1); }
+}
 
 /* ===== иконка темы ===== */
 .icon-btn {

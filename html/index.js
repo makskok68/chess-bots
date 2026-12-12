@@ -253,6 +253,7 @@ function applyShowTestBots() {
   showTestChip.setAttribute('aria-pressed', String(showTestBots));
   testBotsTab.hidden = !showTestBots;
   testBotsTab.setAttribute('aria-pressed', String(showTestBots));
+  document.getElementById('testSep').hidden = !showTestBots;
   if (!showTestBots) {
     for (const side of ['white', 'black']) {
       if (sideChosen[side] !== 'human' && isGuestBot(sideChosen[side])) {
