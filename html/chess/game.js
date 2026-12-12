@@ -23,7 +23,6 @@ let pendingPromotion = null;
 let lastHistoryLen = -1;
 let pollTimer = null;
 
-let seenComments = 0;
 let chatCloseTimer = null;
 let moveTimes = [];
 let spamTimer = null;
@@ -106,7 +105,7 @@ function checkSquare(parsed) {
 }
 
 /* ================== Рендер доски ================== */
-function renderBoard(parsed, selected, targets, checkSq) {
+function renderBoard(parsed, selected, targets, checkSq, animateMove) {
   boardEl.innerHTML = '';
   for (let i = 0; i < 64; i++) {
     const file = i % 8, rank = Math.floor(i / 8);
@@ -147,14 +146,36 @@ function renderBoard(parsed, selected, targets, checkSq) {
     cell.addEventListener('click', () => onCellClick(i));
     boardEl.appendChild(cell);
   }
+
+  if (animateMove) {
+    const from = squareIndex(animateMove.slice(0, 2));
+    const to = squareIndex(animateMove.slice(2, 4));
+    const toCell = boardEl.querySelector(`[data-idx="${to}"]`);
+    const span = toCell && toCell.querySelector('.piece');
+    if (span) {
+      const dx = ((from % 8) - (to % 8)) * toCell.offsetWidth;
+      const dy = (Math.floor(from / 8) - Math.floor(to / 8)) * toCell.offsetHeight;
+      span.style.transition = 'none';
+      span.style.transform = `translate(${dx}px, ${dy}px)`;
+      requestAnimationFrame(() => {
+        span.style.transition = 'transform .18s ease';
+        span.style.transform = '';
+      });
+    }
+  }
 }
+
+let lastFen = null;
 
 function draw() {
   if (!state) return;
   const parsed = parseFen(state.fen);
   const targets = new Set();
   for (const uci of legalMoves) targets.add(squareIndex(uci.slice(2, 4)));
-  renderBoard(parsed, selectedSquare, targets, checkSquare(parsed));
+  const checkSq = checkSquare(parsed);
+  const animate = state.fen !== lastFen && lastFen !== null && state.last_move;
+  renderBoard(parsed, selectedSquare, targets, checkSq, animate ? state.last_move : null);
+  lastFen = state.fen;
   updateChip();
   renderHistory();
 }
@@ -398,20 +419,19 @@ function applyState(s) {
   const prevLen = state ? state.history.length : 0;
   if (initialLoad) {
     shownNotices = notices.length;
-    seenComments = (s.comments || []).length;
     initialLoad = false;
   } else {
     while (shownNotices < notices.length) addToast(notices[shownNotices++]);
   }
   state = s;
   noteMoves(prevLen, s.history.length);
-  if ((s.comments || []).length > seenComments) {
-    if (chatSheet.hidden) {
-      chatBadge.hidden = false;
-      chatBadge.textContent = String(Math.min(9, s.comments.length - seenComments));
-    }
-    seenComments = s.comments.length;
-    if (!chatSheet.hidden) renderChat();
+  const totalComments = (s.comments || []).length;
+  if (chatSheet.hidden) {
+    chatBadge.hidden = totalComments === 0;
+    chatBadge.textContent = totalComments > 9 ? '9+' : String(totalComments);
+  } else {
+    chatBadge.hidden = true;
+    renderChat();
   }
 
   if (state.status !== 'playing' || state.turn !== myColor()) {
