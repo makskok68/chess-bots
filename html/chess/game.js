@@ -263,19 +263,26 @@ function renderChat() {
     chatLog.appendChild(p);
     return;
   }
+  let shown = 0;
   list.forEach((san, i) => {
+    const text = cmts[i + 1];
+    if (!text) return;
     const sys = document.createElement('div');
     sys.className = 'chat-log__sys';
     sys.textContent = `${i / 2 + 1}${i % 2 === 0 ? '.' : '…'} ${san}`;
     chatLog.appendChild(sys);
-    const text = cmts[i + 1];
-    if (text) {
-      const msg = document.createElement('div');
-      msg.className = 'chat-log__msg';
-      msg.textContent = text;
-      chatLog.appendChild(msg);
-    }
+    const msg = document.createElement('div');
+    msg.className = 'chat-log__msg';
+    msg.textContent = text;
+    chatLog.appendChild(msg);
+    shown++;
   });
+  if (!shown) {
+    const p = document.createElement('p');
+    p.className = 'chat-log__empty';
+    p.textContent = 'Пока тихо. Комментатор ещё ничего не сказал.';
+    chatLog.appendChild(p);
+  }
   chatLog.scrollTop = chatLog.scrollHeight;
 }
 
