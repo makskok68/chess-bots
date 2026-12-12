@@ -504,7 +504,7 @@ def state(g):
         "commentator": ckey,
         "commentator_name": cname,
         "legal_moves": [m.uci() for m in b.legal_moves] if g["status"] == "playing" else [],
-        "last_move": b.peek().uci() if g["history_san"] else None,
+        "last_move": b.peek().uci() if b.move_stack else None,
     }
 
 
