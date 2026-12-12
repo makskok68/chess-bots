@@ -316,7 +316,7 @@ function addToast(text) {
 /* ================== Чат комментатора ================== */
 function commentByPly() {
   const map = {};
-  for (const c of (state && state.comments) || []) map[c.ply] = c.text;
+  for (const c of (state && state.comments) || []) map[c.ply] = c;
   return map;
 }
 
@@ -333,16 +333,24 @@ function renderChat() {
   }
   let shown = 0;
   list.forEach((san, i) => {
-    const text = cmts[i + 1];
-    if (!text) return;
+    const cmt = cmts[i + 1];
+    if (!cmt) return;
     const sys = document.createElement('div');
     sys.className = 'chat-log__sys';
     sys.textContent = `${i / 2 + 1}${i % 2 === 0 ? '.' : '…'} ${san}`;
     chatLog.appendChild(sys);
     const msg = document.createElement('div');
     msg.className = 'chat-log__msg';
-    msg.textContent = text;
+    msg.textContent = cmt.text;
     chatLog.appendChild(msg);
+    if (cmt.sticker) {
+      const img = document.createElement('img');
+      img.className = 'chat-log__sticker';
+      img.src = cmt.sticker;
+      img.alt = '';
+      img.loading = 'lazy';
+      chatLog.appendChild(img);
+    }
     shown++;
   });
   if (!shown) {

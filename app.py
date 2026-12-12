@@ -510,6 +510,37 @@ def _plural(n, one, few, many):
     return many
 
 
+def _stickers_for(centry):
+    paths = getattr(centry["module"], "STICKERS", None) or []
+    out = []
+    for p in paths:
+        rel = p.lstrip("/") if isinstance(p, str) else None
+        if rel and (HTML_DIR / rel).is_file():
+            out.append(p)
+    return out
+
+
+def _queen_comment(g, seq, centry, pool, stickers, **subs):
+    text = random.choice(pool)
+    for k, v in subs.items():
+        text = text.replace("{" + k + "}", str(v))
+    entry = {"ply": seq, "text": text}
+    if stickers:
+        entry["sticker"] = random.choice(stickers)
+    g["last_comment"] = text
+    g["last_comment_seq"] = seq
+    g["comments"] = (g.get("comments") or [])[-199:] + [entry]
+
+
+def _buy_victory(g, seq, centry, stickers, color):
+    result = "1-0" if color == chess.WHITE else "0-1"
+    finish(g, result)
+    add_notice(g, f"💅 {centry['title']} просто купила тебе победу. Чек оплатой с бриллиантов.")
+    _queen_comment(g, seq, centry,
+                   getattr(centry["module"], "VICTORY_POOL", None) or ["Я купила победу 💅"],
+                   stickers, title=centry["title"])
+
+
 def _buy_everything(board, color):
     """Восстанавливает все потерянные фигуры цвета за счёт спонсора."""
     counts = {}
@@ -541,14 +572,26 @@ def _buy_everything(board, color):
 
 
 def sugar_mommy(g, seq):
-    """Истинная королева покупает проигрывающему человеку фигуры.
-    Минус 9+ — покупает ферзя. Минус 20+ — скупает всё потерянное."""
+    """Капризы Истинной королевы после хода бота:
+    1. Человек в минусе 25+ — она покупает победу.
+    2. Минус 9+ — покупает ферзя. Минус 20+ — скупает всё потерянное.
+    3. Редкий каприз: платит врагу за смену позиции (меняет местами
+       две фигуры врага)."""
     centry = _commentators.get(g.get("commentator_key"))
     if not centry or not getattr(centry["module"], "SUGAR_MOMMY", False):
         return
     if g["status"] != "playing":
         return
     b = g["board"]
+    stickers = _stickers_for(centry)
+
+    for color, side in ((chess.WHITE, g["white"]), (chess.BLACK, g["black"])):
+        if side.get("type") != "human" or b.turn != color:
+            continue
+        if _gift_material_diff(b, color) <= -25:
+            _buy_victory(g, seq, centry, stickers, color)
+            return
+
     for color, side in ((chess.WHITE, g["white"]), (chess.BLACK, g["black"])):
         if side.get("type") != "human":
             continue
@@ -566,12 +609,9 @@ def sugar_mommy(g, seq):
             g["last_gift_seq"] = seq
             add_notice(g, f"💅 {centry['title']} купила тебе всё заново "
                           f"({restored} {_plural(restored, 'фигуру', 'фигуры', 'фигур')})")
-            pool = getattr(centry["module"], "GIFT_ALL_POOL", None) or ["Я купила всё 💅"]
-            title = centry["title"]
-            comment = random.choice(pool).replace("{n}", str(restored)).replace("{title}", title)
-            g["last_comment"] = comment
-            g["last_comment_seq"] = seq
-            g["comments"] = (g.get("comments") or [])[-199:] + [{"ply": seq, "text": comment}]
+            _queen_comment(g, seq, centry,
+                           getattr(centry["module"], "GIFT_ALL_POOL", None) or ["Я купила всё 💅"],
+                           stickers, n=restored, title=centry["title"])
             return
         home_rank = chess.BB_RANK_1 if color == chess.WHITE else chess.BB_RANK_8
         empties = [sq for sq in chess.SquareSet(home_rank) if b.piece_at(sq) is None]
@@ -583,12 +623,44 @@ def sugar_mommy(g, seq):
         b.set_piece_at(sq, chess.Piece(chess.QUEEN, color))
         g["last_gift_seq"] = seq
         add_notice(g, f"💅 {centry['title']} купила тебе ферзя ({chess.square_name(sq)})")
-        pool = getattr(centry["module"], "GIFT_POOL", None) or ["Купила тебе ферзя 💅"]
-        comment = random.choice(pool)
-        g["last_comment"] = comment
-        g["last_comment_seq"] = seq
-        g["comments"] = (g.get("comments") or [])[-199:] + [{"ply": seq, "text": comment}]
+        _queen_comment(g, seq, centry,
+                       getattr(centry["module"], "GIFT_POOL", None) or ["Купила тебе ферзя 💅"],
+                       stickers)
         return
+
+    if g["status"] != "playing":
+        return
+    enemy_color = None
+    if g["black"].get("type") == "bot":
+        enemy_color = chess.BLACK
+    elif g["white"].get("type") == "bot":
+        enemy_color = chess.WHITE
+    if enemy_color is None or b.turn == enemy_color:
+        return
+    if seq - g.get("last_swap_seq", -100) < 30:
+        return
+    if random.random() > 0.15:
+        return
+    pieces = [sq for sq in range(64)
+              if (p := b.piece_at(sq)) and p.color == enemy_color
+              and p.piece_type != chess.KING]
+    if len(pieces) < 2:
+        return
+    for _ in range(20):
+        a, c = random.sample(pieces, 2)
+        pa, pc = b.piece_at(a), b.piece_at(c)
+        b.set_piece_at(a, pc)
+        b.set_piece_at(c, pa)
+        if b.status() == chess.STATUS_VALID:
+            g["last_swap_seq"] = seq
+            add_notice(g, f"💅 {centry['title']} оплатила врагу смену позиции "
+                          f"({chess.square_name(a)} ↔ {chess.square_name(c)})")
+            _queen_comment(g, seq, centry,
+                           getattr(centry["module"], "SWAP_POOL", None) or ["Я поменяла врагу позицию 💅"],
+                           stickers, title=centry["title"])
+            return
+        b.set_piece_at(a, pa)
+        b.set_piece_at(c, pc)
 
 
 def state(g):
