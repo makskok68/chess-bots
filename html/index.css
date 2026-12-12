@@ -97,24 +97,35 @@ button { font: inherit; }
 
 .field { display: flex; flex-direction: column; gap: 8px; position: relative; }
 .comm-samples {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 10px 14px;
-  border-radius: var(--radius-s);
-  background: color-mix(in srgb, var(--primary) 10%, transparent);
-  border: 1px solid color-mix(in srgb, var(--primary) 25%, transparent);
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 .comm-samples[hidden] { display: none; }
-.comm-samples__line {
-  font-size: .85rem;
-  line-height: 1.4;
-  color: var(--on-surface-variant);
+.comm-samples__row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
 }
-.comm-samples__line::before {
-  content: "♛ ";
-  color: var(--primary);
-  font-weight: 600;
+.comm-samples__avatar {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  border-radius: var(--radius-s);
+  flex: none;
+}
+.comm-samples__bubble {
+  position: relative;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border-top-left-radius: 4px;
+  background: color-mix(in srgb, var(--primary) 14%, var(--surface-container));
+  border: 1px solid color-mix(in srgb, var(--primary) 25%, transparent);
+  font-size: .88rem;
+  line-height: 1.4;
+  color: var(--on-surface);
+  flex: 1;
+  transition: background .3s ease, border-color .3s ease;
 }
 .field__label {
   font-size: .82rem;

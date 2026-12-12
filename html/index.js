@@ -328,18 +328,30 @@ function setCommLabel(value) {
   commValueLabel.textContent = c ? c.name : 'Последний';
 }
 
+let commSamplesQuote = null;
 function renderCommSamples() {
   const c = commentators.find(x => x.key === commChosen);
   const samples = (c && Array.isArray(c.samples)) ? c.samples : [];
-  commSamples.innerHTML = '';
-  if (!samples.length) { commSamples.hidden = true; return; }
-  for (const s of samples) {
-    const d = document.createElement('div');
-    d.className = 'comm-samples__line';
-    d.textContent = s;
-    commSamples.appendChild(d);
+  if (!samples.length) {
+    commSamples.innerHTML = '';
+    commSamples.hidden = true;
+    commSamplesQuote = null;
+    return;
   }
+  if (!samples.includes(commSamplesQuote)) {
+    commSamplesQuote = samples[Math.floor(Math.random() * samples.length)];
+  }
+  commSamples.innerHTML = `
+    <div class="comm-samples__row">
+      <img class="comm-samples__avatar" src="/assets/qw_chess.png" alt="">
+      <div class="comm-samples__bubble"></div>
+    </div>`;
+  commSamples.querySelector('.comm-samples__bubble').textContent = commSamplesQuote;
   commSamples.hidden = false;
+  commSamples.onclick = () => {
+    commSamplesQuote = samples[(samples.indexOf(commSamplesQuote) + 1 + Math.floor(Math.random() * (samples.length - 1))) % samples.length];
+    renderCommSamples();
+  };
 }
 
 function renderCommMenu() {
