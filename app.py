@@ -1,0 +1,690 @@
+import hashlib
+import importlib.util
+import json
+import os
+import random
+import re
+import subprocess
+import sys
+import threading
+import time
+import uuid
+from importlib.machinery import ExtensionFileLoader, SourceFileLoader
+from pathlib import Path
+
+import chess
+from flask import Flask, jsonify, request, send_from_directory
+
+BASE = Path(__file__).resolve().parent
+HTML_DIR = BASE / "html"
+BOTS_DIR = BASE / "bpy"
+BB_DIR = BOTS_DIR / "bb"
+BB_REGISTRY = BB_DIR / "bb.json"
+COMMENTATORS_DIR = BOTS_DIR / "bcpy"
+
+BOT_MAX_ATTEMPTS = 3
+BB_TEST_TIMEOUT = 150
+DEFAULT_MOVETIME = 5000
+START_FEN = chess.STARTING_FEN
+UCI_RE = re.compile(r'^\s*([a-h][1-8][a-h][1-8][qrbnQRBN]?)\s*$')
+
+app = Flask(__name__, static_folder=None)
+
+_bots = {}
+_commentators = {}
+_games = {}
+
+
+# ---------- загрузка python-модулей ----------
+
+def _load_py_module(path, mod_name):
+    loader = SourceFileLoader(mod_name, str(path))
+    spec = importlib.util.spec_from_file_location(mod_name, str(path), loader=loader)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _load_ext_module(path, mod_name):
+    loader = ExtensionFileLoader(mod_name, str(path))
+    spec = importlib.util.spec_from_file_location(mod_name, str(path), loader=loader)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _file_sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _extract_uci(text):
+    for line in str(text).splitlines():
+        m = UCI_RE.match(line)
+        if m:
+            return m.group(1).lower()
+    return None
+
+
+# ---------- UCI протокол ----------
+
+def _uci_handshake(path, timeout=BB_TEST_TIMEOUT):
+    """Пробуем поговорить по UCI. Возвращает (ok, name)."""
+    try:
+        proc = subprocess.Popen(
+            [str(path)],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL, text=True, bufsize=1,
+        )
+    except Exception:
+        return False, None
+
+    ok, name = False, None
+    try:
+        if proc.poll() is None:
+            try:
+                proc.stdin.write("uci\n")
+                proc.stdin.flush()
+            except (BrokenPipeError, OSError):
+                pass
+
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            if proc.poll() is not None and proc.stdout.closed:
+                break
+            line = proc.stdout.readline()
+            if not line:
+                break
+            s = line.strip()
+            if s.startswith("id name"):
+                name = s[len("id name"):].strip() or None
+            if s == "uciok":
+                ok = True
+                break
+    except Exception:
+        pass
+    finally:
+        try:
+            proc.stdin.close()
+        except Exception:
+            pass
+        try:
+            proc.wait(timeout=2)
+        except Exception:
+            try: proc.kill()
+            except Exception: pass
+        try:
+            proc.stdout.close()
+        except Exception:
+            pass
+    return ok, name
+
+def _make_uci_caller(path, movetime_ms=DEFAULT_MOVETIME):
+    def call(fen):
+        proc = subprocess.Popen(
+            [str(path)],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL, text=True, bufsize=1,
+        )
+        try:
+            proc.stdin.write("uci\n")
+            proc.stdin.flush()
+            while True:
+                line = proc.stdout.readline()
+                if not line:
+                    raise RuntimeError("engine closed during uci")
+                if line.strip() == "uciok":
+                    break
+
+            proc.stdin.write(f"position fen {fen}\n")
+            proc.stdin.write(f"go movetime {int(movetime_ms)}\n")
+            proc.stdin.flush()
+
+            while True:
+                line = proc.stdout.readline()
+                if not line:
+                    raise RuntimeError("engine closed during go")
+                s = line.strip()
+                if s.startswith("bestmove"):
+                    parts = s.split()
+                    if len(parts) < 2:
+                        raise RuntimeError(f"bad bestmove: {s}")
+                    return parts[1]
+        finally:
+            try:
+                proc.stdin.close()
+            except Exception:
+                pass
+            try:
+                proc.wait(timeout=2)
+            except Exception:
+                try: proc.kill()
+                except Exception: pass
+            try:
+                proc.stdout.close()
+            except Exception:
+                pass
+    return call
+
+
+# ---------- обычные executable-боты (argv fen → stdout uci) ----------
+
+def _make_argv_caller(path):
+    def call(fen):
+        res = subprocess.run(
+            [str(path), fen],
+            capture_output=True, text=True, timeout=BB_TEST_TIMEOUT,
+        )
+        if res.returncode != 0:
+            raise RuntimeError(f"exit {res.returncode}: {res.stderr[:200]}")
+        uci = _extract_uci(res.stdout)
+        if not uci:
+            raise RuntimeError(f"no uci in stdout: {res.stdout[:200]!r}")
+        return uci
+    return call
+
+
+def _make_module_caller(path, kind):
+    if kind == "extension":
+        mod = _load_ext_module(path, f"bb_bots.{path.stem}")
+    else:
+        mod = _load_py_module(path, f"bb_bots.{path.stem}")
+    if not callable(getattr(mod, "pick_move", None)):
+        raise ValueError("pick_move(fen) not defined")
+    return (lambda fen: mod.pick_move(fen)), mod
+
+
+# ---------- детект типа ----------
+
+def _detect_bb_kind(path):
+    suffix = path.suffix.lower()
+    if suffix in (".so", ".pyd", ".dylib"):
+        return "extension"
+    try:
+        head = path.read_bytes()[:2]
+    except Exception:
+        head = b""
+    if head == b"PK":
+        return "zipapp"
+    return "executable"
+
+
+# ---------- реестр bb.json ----------
+
+def _load_bb_registry():
+    if not BB_REGISTRY.is_file():
+        return {}
+    try:
+        return json.loads(BB_REGISTRY.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def _save_bb_registry(reg):
+    BB_DIR.mkdir(parents=True, exist_ok=True)
+    BB_REGISTRY.write_text(
+        json.dumps(reg, ensure_ascii=False, indent=2, sort_keys=True),
+        encoding="utf-8",
+    )
+
+
+# ---------- загрузка всех .bb ----------
+
+def load_binary_bots():
+    if not BB_DIR.is_dir():
+        return
+
+    registry = _load_bb_registry()
+    present = set()
+
+    for p in sorted(BB_DIR.glob("*.bb")):
+        present.add(p.name)
+        existing = dict(registry.get(p.name) or {})
+
+        try:
+            kind = _detect_bb_kind(p)
+            name = existing.get("name")
+            level = existing.get("level")
+            movetime = int(existing.get("movetime_ms", DEFAULT_MOVETIME))
+
+            if kind in ("extension", "zipapp"):
+                caller, mod = _make_module_caller(p, kind)
+                name = name or getattr(mod, "NAME", p.stem)
+                level = level or getattr(mod, "LEVEL", "medium")
+
+            elif kind == "executable":
+                ok, uci_name = _uci_handshake(p)
+                if ok:
+                    kind = "uci"
+                    caller = _make_uci_caller(p, movetime_ms=movetime)
+                    name = name or uci_name or p.stem
+                    level = level or "hard"
+                else:
+                    caller = _make_argv_caller(p)
+                    name = name or p.stem
+                    level = level or "medium"
+
+            else:
+                raise ValueError(f"unsupported kind: {kind}")
+
+            # тест на стартовой позиции
+            raw = caller(START_FEN)
+            test_uci = _extract_uci(str(raw)) or str(raw).strip()
+            if not test_uci:
+                raise ValueError(f"test returned no uci: {raw!r}")
+            move = chess.Move.from_uci(test_uci)
+            if move not in chess.Board(START_FEN).legal_moves:
+                raise ValueError(f"test move not legal: {test_uci}")
+
+            _bots[p.stem] = {
+                "key": p.stem,
+                "name": name,
+                "level": level,
+                "type": "bin",
+                "kind": kind,
+                "call": caller,
+            }
+
+            registry[p.name] = {
+                "name": name,
+                "level": level,
+                "kind": kind,
+                "movetime_ms": movetime,
+                "sha256": _file_sha256(p),
+                "status": "ok",
+                "error": None,
+                "loaded_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+            }
+
+        except Exception as e:
+            existing.update({
+                "status": "failed",
+                "error": str(e),
+                "loaded_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+            })
+            registry[p.name] = existing
+            print(f"[bb] failed {p.name}: {e}", file=sys.stderr)
+
+    for name in list(registry.keys()):
+        if name not in present:
+            del registry[name]
+
+    _save_bb_registry(registry)
+
+
+# ---------- обычные .bpy ----------
+
+def load_bots():
+    _bots.clear()
+    if BOTS_DIR.is_dir():
+        for p in sorted(BOTS_DIR.glob("*.bpy")):
+            try:
+                mod = _load_py_module(p, f"bots.{p.stem}")
+                if not callable(getattr(mod, "pick_move", None)):
+                    raise ValueError("pick_move(fen) not defined")
+                _bots[p.stem] = {
+                    "key": p.stem,
+                    "name": getattr(mod, "NAME", p.stem),
+                    "level": getattr(mod, "LEVEL", "medium"),
+                    "type": "py",
+                    "module": mod,
+                }
+            except Exception as e:
+                print(f"[bots] failed to load {p.name}: {e}", file=sys.stderr)
+    load_binary_bots()
+
+
+def load_commentators():
+    _commentators.clear()
+    if not COMMENTATORS_DIR.is_dir():
+        return
+    for p in sorted(COMMENTATORS_DIR.glob("*.bpy")):
+        try:
+            mod = _load_py_module(p, f"commentators.{p.stem}")
+            if not callable(getattr(mod, "comment", None)):
+                raise ValueError("comment(...) not defined")
+            _commentators[p.stem] = {
+                "key": p.stem,
+                "name": getattr(mod, "NAME", p.stem),
+                "rating": getattr(mod, "RATING", 0),
+                "module": mod,
+            }
+        except Exception as e:
+            print(f"[commentators] failed to load {p.name}: {e}", file=sys.stderr)
+
+
+def bot_list():
+    return [{"key": b["key"], "name": b["name"], "level": b["level"],
+             "type": b.get("type", "py")}
+            for b in _bots.values()]
+
+
+def _commentator_rank(key):
+    m = re.match(r'^(?P<base>.+?)-v(?P<ver>\d+)$', key)
+    if m:
+        base = m.group('base')
+        ver = int(m.group('ver'))
+    else:
+        base = key
+        ver = 0
+    bm = re.search(r'(\d+)$', base)
+    base_rank = int(bm.group(1)) if bm else 1
+    return (base_rank, ver)
+
+
+def latest_commentator_key():
+    if not _commentators:
+        return None
+    return max(_commentators.keys(), key=_commentator_rank)
+
+
+def commentator_list():
+    items = [{"key": c["key"], "name": c["name"], "rating": c["rating"]}
+             for c in _commentators.values()]
+    items.sort(key=lambda x: _commentator_rank(x["key"]), reverse=True)
+    return items
+
+
+# ---------- ход бота ----------
+
+def _call_bot(entry, fen):
+    if entry.get("type") == "bin":
+        return entry["call"](fen)
+    return entry["module"].pick_move(fen)
+
+
+def try_bot_move(bot_key, board):
+    entry = _bots.get(bot_key)
+    if not entry:
+        return None
+    for _ in range(BOT_MAX_ATTEMPTS):
+        try:
+            uci = _call_bot(entry, board.fen())
+            move = chess.Move.from_uci(str(uci))
+            if move in board.legal_moves:
+                return move
+            print(f"[bot] {bot_key} illegal move: {uci}", file=sys.stderr)
+        except Exception as e:
+            print(f"[bot] {bot_key} attempt failed: {e}", file=sys.stderr)
+    return None
+
+
+# ---------- комментаторы ----------
+
+def _build_context(g, mover_side, mover_spec):
+    white, black = g["white"], g["black"]
+    human_sides = []
+    if white.get("type") == "human":
+        human_sides.append("w")
+    if black.get("type") == "human":
+        human_sides.append("b")
+    return {
+        "mover": mover_spec.get("type", "bot"),
+        "mover_name": mover_spec.get("bot") or "human",
+        "mover_side": "w" if mover_side == chess.WHITE else "b",
+        "white_type": white.get("type"),
+        "white_name": white.get("bot") or "human",
+        "black_type": black.get("type"),
+        "black_name": black.get("bot") or "human",
+        "human_sides": human_sides,
+        "move_number": len(g["history_san"]) + 1,
+    }
+
+
+def _run_commentator(g, fen_before, uci, history_before, mover_side, mover_spec):
+    key = g.get("commentator_key")
+    if not key or key not in _commentators:
+        return None
+    entry = _commentators[key]
+    ctx = _build_context(g, mover_side, mover_spec)
+    try:
+        return entry["module"].comment(fen_before, uci, history_before, ctx)
+    except Exception as e:
+        print(f"[commentator] {key} failed: {e}", file=sys.stderr)
+        return None
+
+
+def _commentator_worker(g, seq, fen_before, uci, history_before, mover_side, mover_spec):
+    result = _run_commentator(g, fen_before, uci, history_before, mover_side, mover_spec)
+    if result and seq > g.get("last_comment_seq", 0):
+        g["last_comment"] = result
+        g["last_comment_seq"] = seq
+
+
+def spawn_commentator(g, seq, fen_before, uci, history_before, mover_side, mover_spec):
+    threading.Thread(
+        target=_commentator_worker,
+        args=(g, seq, fen_before, uci, history_before, mover_side, mover_spec),
+        daemon=True,
+    ).start()
+
+
+# ---------- партии ----------
+
+def parse_side(spec):
+    t = (spec or {}).get("type")
+    if t == "human":
+        return {"type": "human"}
+    if t == "bot":
+        key = spec.get("bot")
+        if key not in _bots:
+            raise ValueError(f"unknown bot: {key}")
+        return {"type": "bot", "bot": key, "level": _bots[key]["level"]}
+    raise ValueError("bad side spec")
+
+
+def add_notice(g, text):
+    g["notices"].append(text)
+    g["notices"] = g["notices"][-20:]
+
+
+def state(g):
+    b = g["board"]
+    ckey = g.get("commentator_key")
+    cname = _commentators[ckey]["name"] if ckey in _commentators else None
+    return {
+        "id": g["id"],
+        "fen": b.fen(),
+        "turn": "white" if b.turn else "black",
+        "history": g["history_san"],
+        "white": g["white"],
+        "black": g["black"],
+        "status": g["status"],
+        "result": g["result"],
+        "notices": g["notices"],
+        "bot_delay": g["bot_delay"],
+        "comment": g.get("last_comment"),
+        "commentator": ckey,
+        "commentator_name": cname,
+        "legal_moves": [m.uci() for m in b.legal_moves] if g["status"] == "playing" else [],
+    }
+
+
+def current_side(g):
+    return g["white"] if g["board"].turn else g["black"]
+
+
+def set_side(g, side):
+    if g["board"].turn == chess.WHITE:
+        g["white"] = side
+    else:
+        g["black"] = side
+
+
+def finish(g, result):
+    g["status"] = "finished"
+    g["result"] = result
+
+
+def apply_move(g, move):
+    b = g["board"]
+    fen_before = b.fen()
+    uci = move.uci()
+    history_before = list(g["history_san"])
+    mover_side = b.turn
+    mover_spec = g["white"] if mover_side == chess.WHITE else g["black"]
+
+    san = b.san(move)
+    g["history_san"].append(san)
+    b.push(move)
+    g["last_move_at"] = time.time()
+
+    if g.get("commentator_key"):
+        g["move_seq"] = g.get("move_seq", 0) + 1
+        spawn_commentator(g, g["move_seq"], fen_before, uci, history_before, mover_side, mover_spec)
+
+    if b.is_game_over():
+        if b.is_checkmate():
+            finish(g, "0-1" if b.turn else "1-0")
+        else:
+            finish(g, "1/2-1/2")
+
+
+def bot_move(g):
+    side = current_side(g)
+    if side["type"] != "bot":
+        return
+
+    move = try_bot_move(side["bot"], g["board"])
+
+    if move is None:
+        level = side["level"]
+        reserve_key = f"reserve_{level}"
+        if reserve_key in _bots and reserve_key != side["bot"]:
+            add_notice(g, f"Упс, с ботом «{side['bot']}» неполадка — переключаю на резерв «{reserve_key}»")
+            side = {"type": "bot", "bot": reserve_key, "level": _bots[reserve_key]["level"]}
+            set_side(g, side)
+            move = try_bot_move(side["bot"], g["board"])
+
+    if move is None:
+        add_notice(g, "Резервный бот тоже не смог — играю случайный легальный ход")
+        move = random.choice(list(g["board"].legal_moves))
+
+    apply_move(g, move)
+
+
+def advance(g):
+    if g["status"] != "playing":
+        return
+    if current_side(g)["type"] != "bot":
+        return
+    if g.get("_advancing"):
+        return
+    if time.time() - g["last_move_at"] < g["bot_delay"]:
+        return
+    g["_advancing"] = True
+    try:
+        bot_move(g)
+    finally:
+        g["_advancing"] = False
+
+
+# ---------- статика ----------
+
+@app.route("/")
+def index():
+    return send_from_directory(HTML_DIR, "index.html")
+
+
+@app.route("/<path:name>")
+def static_files(name):
+    return send_from_directory(HTML_DIR, name)
+
+
+# ---------- API ----------
+
+@app.get("/api/bots")
+def api_bots():
+    load_bots()
+    return jsonify(bot_list())
+
+
+@app.get("/api/bots/commentators/")
+def api_commentators():
+    load_commentators()
+    return jsonify(commentator_list())
+
+
+@app.post("/api/game")
+def api_new_game():
+    data = request.get_json(force=True, silent=True) or {}
+    try:
+        white = parse_side(data.get("white", {"type": "human"}))
+        black = parse_side(data.get("black", {"type": "human"}))
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+
+    try:
+        delay = float(data.get("bot_delay", 1.0))
+    except (TypeError, ValueError):
+        delay = 1.0
+    delay = max(0.0, min(10.0, delay))
+
+    csel = data.get("commentator", "latest")
+    if csel == "none":
+        commentator_key = None
+    elif not csel or csel == "latest":
+        commentator_key = latest_commentator_key()
+    elif csel in _commentators:
+        commentator_key = csel
+    else:
+        commentator_key = latest_commentator_key()
+
+    g = {
+        "id": uuid.uuid4().hex[:8],
+        "board": chess.Board(),
+        "white": white,
+        "black": black,
+        "history_san": [],
+        "status": "playing",
+        "result": None,
+        "notices": [],
+        "bot_delay": delay,
+        "last_move_at": time.time(),
+        "commentator_key": commentator_key,
+        "last_comment": None,
+        "last_comment_seq": 0,
+        "move_seq": 0,
+    }
+    _games[g["id"]] = g
+    advance(g)
+    return jsonify(state(g))
+
+
+@app.get("/api/game/<gid>")
+def api_get_game(gid):
+    g = _games.get(gid)
+    if not g:
+        return jsonify({"error": "no such game"}), 404
+    advance(g)
+    return jsonify(state(g))
+
+
+@app.post("/api/game/<gid>/move")
+def api_move(gid):
+    g = _games.get(gid)
+    if not g:
+        return jsonify({"error": "no such game"}), 404
+    if g["status"] != "playing":
+        return jsonify({"error": "game over"}), 400
+    if current_side(g)["type"] != "human":
+        return jsonify({"error": "not your turn"}), 400
+    data = request.get_json(force=True, silent=True) or {}
+    try:
+        move = chess.Move.from_uci(str(data.get("uci", "")))
+    except ValueError:
+        return jsonify({"error": "bad uci"}), 400
+    if move not in g["board"].legal_moves:
+        return jsonify({"error": "illegal move"}), 400
+    apply_move(g, move)
+    advance(g)
+    return jsonify(state(g))
+
+
+if __name__ == "__main__":
+    load_bots()
+    load_commentators()
+    app.run(host="0.0.0.0", port=5001, debug=True, use_reloader=False)

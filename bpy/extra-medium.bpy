@@ -1,0 +1,171 @@
+"""Extra Medium bot — риск-система test2 + полноценный 2-ply минимакс.
+
+Наш ход → перебор ВСЕХ ответов соперника → худший материальный итог.
+Медленнее Medium, но видит тактику на 2 хода вперёд. Лимит 256.
+"""
+
+import random
+
+import chess
+
+NAME = "Extra Medium"
+LEVEL = "medium"
+
+LIMIT = 256
+
+PIECE_IMPORTANCE = {
+    chess.PAWN: 1,
+    chess.KNIGHT: 3,
+    chess.BISHOP: 3,
+    chess.ROOK: 5,
+    chess.QUEEN: 9,
+    chess.KING: 100,
+}
+
+PIECE_VALUES = {
+    chess.PAWN: 100,
+    chess.KNIGHT: 320,
+    chess.BISHOP: 330,
+    chess.ROOK: 500,
+    chess.QUEEN: 900,
+    chess.KING: 20000,
+}
+
+CENTER_SQUARES = {
+    chess.D4, chess.D5, chess.E4, chess.E5,
+    chess.C4, chess.C5, chess.F4, chess.F5,
+}
+
+CASTLE_UCIS = {"e1g1", "e1c1", "e8g8", "e8c8"}
+
+PST_BONUS = {
+    chess.PAWN: 10,
+    chess.KNIGHT: 25,
+    chess.BISHOP: 20,
+    chess.ROOK: 10,
+    chess.QUEEN: 15,
+    chess.KING: 0,
+}
+
+
+def pst_bonus(piece_type, sq):
+    if piece_type == chess.KING:
+        return 0
+    bonus = 0
+    if sq in CENTER_SQUARES:
+        bonus += PST_BONUS[piece_type]
+    if piece_type == chess.PAWN:
+        file = chess.square_file(sq)
+        rank = chess.square_rank(sq)
+        if file in (0, 7):
+            bonus -= 10
+        bonus += (rank if rank <= 3 else 7 - rank) * 5
+    return bonus
+
+
+def eval_material(board):
+    score = 0
+    for sq, piece in board.piece_map().items():
+        val = PIECE_VALUES[piece.piece_type] + pst_bonus(piece.piece_type, sq)
+        if piece.color == chess.WHITE:
+            score += val
+        else:
+            score -= val
+    return score
+
+
+def score_risk(board, move):
+    """Риск-система test2."""
+    piece = board.piece_at(move.from_square)
+    if piece is None:
+        return LIMIT
+
+    imp = PIECE_IMPORTANCE[piece.piece_type]
+    score = 0
+
+    test = board.copy()
+    test.push(move)
+
+    attackers = test.attackers(not board.turn, move.to_square)
+    if attackers:
+        defenders = test.attackers(board.turn, move.to_square)
+        if not defenders:
+            score += imp * 4
+        else:
+            cheapest = min(PIECE_IMPORTANCE[test.piece_at(a).piece_type] for a in attackers)
+            if imp > cheapest:
+                score += (imp - cheapest) * 2
+            else:
+                score += 1
+
+    captured = board.piece_at(move.to_square)
+    if captured:
+        score -= PIECE_IMPORTANCE[captured.piece_type]
+
+    for sq, p in test.piece_map().items():
+        if p.color == board.turn or p.piece_type == chess.KING:
+            continue
+        if test.attackers(board.turn, sq):
+            score -= max(1, PIECE_IMPORTANCE[p.piece_type] // 2)
+
+    if piece.piece_type == chess.QUEEN and board.fullmove_number < 8:
+        score += 3
+
+    if move.uci() in CASTLE_UCIS:
+        score -= 3
+
+    if move.to_square in CENTER_SQUARES:
+        score -= 1
+
+    if piece.piece_type in (chess.KNIGHT, chess.BISHOP) and board.fullmove_number <= 5:
+        home = 0 if board.turn == chess.WHITE else 7
+        if chess.square_rank(move.from_square) == home:
+            score -= 2
+
+    return max(0, score)
+
+
+def value_after_our_move(board, our_color):
+    """2-ply: board — позиция ПОСЛЕ нашего хода. Перебираем все ответы
+    соперника, берём худший материальный итог."""
+    if board.is_checkmate():
+        return 100000
+    if board.is_stalemate() or board.is_insufficient_material():
+        return 0
+
+    sign = 1 if our_color == chess.WHITE else -1
+    worst = None
+    for reply in board.legal_moves:
+        board.push(reply)
+        if board.is_checkmate():
+            val = -100000
+        else:
+            val = eval_material(board) * sign
+        board.pop()
+        if worst is None or val < worst:
+            worst = val
+    return worst if worst is not None else 0
+
+
+def pick_move(fen):
+    board = chess.Board(fen)
+    legal = list(board.legal_moves)
+    if not legal:
+        return None
+
+    our_color = board.turn
+    scored = []
+    for m in legal:
+        risk = score_risk(board, m)
+        test = board.copy()
+        test.push(m)
+        strength = value_after_our_move(test, our_color)
+        scored.append((m, risk, strength))
+
+    allowed = [t for t in scored if t[1] <= LIMIT]
+    if not allowed:
+        allowed = sorted(scored, key=lambda t: t[1])[:5]
+
+    best = max(t[2] for t in allowed)
+    top = [t for t in allowed if t[2] >= best - 20]
+    return random.choice(top)[0].uci()

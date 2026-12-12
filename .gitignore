@@ -1,0 +1,7 @@
+token
+run
+__pycache__/
+*.pyc
+*.o
+*.d
+chess_bot

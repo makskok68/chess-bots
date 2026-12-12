@@ -1,0 +1,156 @@
+"""Test3 Medium — риск-система test2 с настоящей шкалой 0..100.
+
+Что изменено против Medium / Test2 Medium:
+  * риск нормируется на фиксированный график 0..100 в каждой позиции:
+    самый спокойный ход → 0, самый рискованный → 100.
+    LIMIT бота — его планка на этом графике (сейчас 128 → «без лимита»);
+  * оценка — приращением материала (delta), без полного обхода piece_map();
+  * одна доска через push/pop вместо board.copy() на каждый ход.
+
+NAME/LEVEL уникальны, чтобы не конфликтовать с существующими Medium.
+"""
+
+import random
+
+import chess
+
+NAME = "Test3 Medium"
+LEVEL = "medium"
+
+LIMIT = 128        # планка на графике 0..100 (≥100 = без ограничения)
+EVAL_LIMIT = 64    # верхняя граница графика оценки
+
+IMPORTANCE = {
+    chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3,
+    chess.ROOK: 5, chess.QUEEN: 9, chess.KING: 100,
+}
+VALUES = {
+    chess.PAWN: 100, chess.KNIGHT: 320, chess.BISHOP: 330,
+    chess.ROOK: 500, chess.QUEEN: 900, chess.KING: 0,
+}
+CENTER = {chess.D4, chess.D5, chess.E4, chess.E5}
+CASTLE_UCIS = {"e1g1", "e1c1", "e8g8", "e8c8"}
+
+
+def material(board):
+    score = 0
+    for _, piece in board.piece_map().items():
+        v = VALUES[piece.piece_type]
+        score += v if piece.color == chess.WHITE else -v
+    return score
+
+
+def capture_value(board, move):
+    """Ценность взятого этим ходом (для delta-оценки, без пересканирования)."""
+    target = board.piece_at(move.to_square)
+    if target is not None:
+        return VALUES[target.piece_type]
+    if board.is_en_passant(move):
+        return VALUES[chess.PAWN]
+    return 0
+
+
+def norm_eval(material_for_us):
+    return max(-EVAL_LIMIT, min(EVAL_LIMIT, material_for_us / 14.0))
+
+
+def raw_risk(board, move):
+    """Риск-система test2 как есть, но без копии доски."""
+    piece = board.piece_at(move.from_square)
+    if piece is None:
+        return 50
+
+    imp = IMPORTANCE[piece.piece_type]
+    risk = 0
+    us = board.turn
+
+    board.push(move)
+    them = board.turn
+
+    attackers = board.attackers(them, move.to_square)
+    if attackers:
+        defenders = board.attackers(us, move.to_square)
+        if not defenders:
+            risk += imp * 4
+        else:
+            cheapest = min(IMPORTANCE[board.piece_at(a).piece_type]
+                           for a in attackers if board.piece_at(a) is not None)
+            risk += (imp - cheapest) * 2 if imp > cheapest else 1
+
+    for sq, p in board.piece_map().items():
+        if p.color == us or p.piece_type == chess.KING:
+            continue
+        if board.attackers(us, sq):
+            risk -= max(1, IMPORTANCE[p.piece_type] // 2)
+
+    board.pop()
+
+    if piece.piece_type == chess.QUEEN and board.fullmove_number < 8:
+        risk += 3
+    if move.uci() in CASTLE_UCIS:
+        risk -= 3
+    if move.to_square in CENTER:
+        risk -= 1
+    if piece.piece_type in (chess.KNIGHT, chess.BISHOP) and board.fullmove_number <= 5:
+        home = 0 if us == chess.WHITE else 7
+        if chess.square_rank(move.from_square) == home:
+            risk -= 2
+
+    return risk
+
+
+def scale_risks(raws):
+    """График риска: 0 — самый спокойный ход позиции, 100 — самый рискованный."""
+    lo, hi = min(raws), max(raws)
+    if hi == lo:
+        return [0] * len(raws)
+    return [round((r - lo) * 100 / (hi - lo)) for r in raws]
+
+
+def pick_move(fen):
+    board = chess.Board(fen)
+    legal = list(board.legal_moves)
+    if not legal:
+        return None
+
+    us = board.turn
+    sign = 1 if us == chess.WHITE else -1
+    base = material(board)
+    raws = [raw_risk(board, m) for m in legal]
+    risks = scale_risks(raws)
+    bar = min(LIMIT, 100)
+    cands = []
+
+    for move, risk in zip(legal, risks):
+        if risk > bar:
+            continue
+
+        gain = capture_value(board, move)
+        if move.promotion:
+            gain += VALUES[move.promotion]
+        board.push(move)
+
+        if board.is_checkmate():
+            worst = EVAL_LIMIT
+        else:
+            worst = EVAL_LIMIT
+            for reply in board.legal_moves:
+                lost = capture_value(board, reply)
+                board.push(reply)
+                if board.is_checkmate():
+                    ev = -EVAL_LIMIT
+                else:
+                    ev = norm_eval((base + gain - lost) * sign)
+                board.pop()
+                if ev < worst:
+                    worst = ev
+        board.pop()
+
+        cands.append((worst, move))
+
+    if not cands:
+        cands = [(0, m) for m in legal]
+
+    best = max(c[0] for c in cands)
+    top = [c for c in cands if c[0] >= best - 4]
+    return random.choice(top)[1].uci()

@@ -1,0 +1,202 @@
+import chess
+
+NAME = "Test2 Medium"
+LEVEL = "medium"
+
+# Максимальный риск (потолок шкалы)
+RISK_LIMIT = 128
+
+# Максимальный eval (потолок шкалы)
+EVAL_LIMIT = 64
+
+# Материальные ценности (в сантипешках)
+PIECE_VALUES = {
+    chess.PAWN: 100,
+    chess.KNIGHT: 320,
+    chess.BISHOP: 330,
+    chess.ROOK: 500,
+    chess.QUEEN: 900,
+    chess.KING: 20000,
+}
+
+# Центральные клетки
+CENTER_SQUARES = {
+    chess.D4, chess.D5, chess.E4, chess.E5,
+    chess.C4, chess.C5, chess.F4, chess.F5,
+}
+
+# UCI рокировок
+CASTLE_UCIS = {"e1g1", "e1c1", "e8g8", "e8c8"}
+
+
+def eval_material(board):
+    """Материальная оценка позиции (положительная = хорошо для белых)."""
+    score = 0
+    for sq, piece in board.piece_map().items():
+        val = PIECE_VALUES[piece.piece_type]
+        if piece.color == chess.WHITE:
+            score += val
+        else:
+            score -= val
+    return score
+
+
+def normalize_eval(material_score):
+    """
+    Нормализует материальную оценку в диапазон [-64, 64].
+    900 сантипешек (ферзь) ≈ 64.
+    """
+    normalized = material_score / 14.0
+    return max(-EVAL_LIMIT, min(EVAL_LIMIT, normalized))
+
+
+def calculate_risk(board, move):
+    """
+    Рассчитывает риск хода. Возвращает значение в [0, 128].
+    128 = максимальный риск (катастрофа).
+    0 = идеальный ход.
+    """
+    piece = board.piece_at(move.from_square)
+    if piece is None:
+        return RISK_LIMIT
+
+    importance_map = {
+        chess.PAWN: 10,
+        chess.KNIGHT: 30,
+        chess.BISHOP: 30,
+        chess.ROOK: 50,
+        chess.QUEEN: 90,
+        chess.KING: 128,
+    }
+
+    imp = importance_map[piece.piece_type]
+    risk = 0
+
+    board.push(move)
+
+    attackers = board.attackers(not board.turn, move.to_square)
+    if attackers:
+        defenders = board.attackers(board.turn, move.to_square)
+        if not defenders:
+            risk += imp
+        else:
+            attacker_values = [
+                importance_map[board.piece_at(a).piece_type]
+                for a in attackers
+                if board.piece_at(a) is not None
+            ]
+            if attacker_values:
+                cheapest_attacker = min(attacker_values)
+                if imp > cheapest_attacker:
+                    risk += (imp - cheapest_attacker)
+                else:
+                    risk += 5
+
+    for sq, p in board.piece_map().items():
+        if p.color == board.turn or p.piece_type == chess.KING:
+            continue
+        if board.attackers(board.turn, sq):
+            p_imp = importance_map[p.piece_type]
+            risk += p_imp // 2
+
+    board.pop()
+
+    if piece.piece_type == chess.QUEEN and board.fullmove_number < 8:
+        risk += 15
+
+    if move.uci() in CASTLE_UCIS:
+        risk -= 20
+
+    if move.to_square in CENTER_SQUARES:
+        risk -= 10
+
+    if piece.piece_type in (chess.KNIGHT, chess.BISHOP) and board.fullmove_number <= 5:
+        home_rank = 0 if board.turn == chess.WHITE else 7
+        if chess.square_rank(move.from_square) == home_rank:
+            risk -= 15
+
+    return max(0, min(RISK_LIMIT, risk))
+
+
+def evaluate_move(board, move):
+    """
+    Оценивает ход с учетом лучшего ответа соперника (1-ply lookahead).
+    Возвращает (risk, worst_case_eval).
+    risk ∈ [0, 128] - чем меньше, тем лучше.
+    worst_case_eval ∈ [-64, 64] - худший сценарий после ответа врага.
+    """
+    our_color = board.turn
+    
+    # 1. Считаем риск НАШЕГО хода (пока доска в исходном состоянии)
+    risk = calculate_risk(board, move)
+    
+    # 2. Делаем наш ход
+    board.push(move)
+    
+    # Если мы поставили мат - это триумф, дальше не смотрим
+    if board.is_checkmate():
+        board.pop()
+        return risk, EVAL_LIMIT
+    
+    # 3. Ищем ХУДШИЙ для нас сценарий после ответа соперника
+    worst_eval_for_us = EVAL_LIMIT  # Начинаем с максимально возможного (худшего)
+    
+    for reply in board.legal_moves:
+        board.push(reply)
+        
+        if board.is_checkmate():
+            # Соперник поставил нам мат в ответ
+            current_eval = -EVAL_LIMIT
+        else:
+            mat = eval_material(board)
+            # Нормализуем относительно НАШЕГО цвета
+            mat_for_us = mat if our_color == chess.WHITE else -mat
+            current_eval = normalize_eval(mat_for_us)
+            
+        if current_eval < worst_eval_for_us:
+            worst_eval_for_us = current_eval
+            
+        # Откатываем ход соперника
+        board.pop()
+    
+    # 4. Откатываем наш исходный ход, чтобы доска осталась чистой
+    board.pop()
+    
+    return risk, worst_eval_for_us
+
+
+def pick_move(fen):
+    """
+    Главная функция. Принимает FEN, возвращает UCI хода.
+    Выбирает ход с минимальным score = risk - eval.
+    """
+    board = chess.Board(fen)
+    legal = list(board.legal_moves)
+    if not legal:
+        return None
+
+    candidates = []
+
+    for move in legal:
+        risk, eval_after = evaluate_move(board, move)
+        score = risk - eval_after
+        candidates.append((score, move))
+
+    candidates.sort(key=lambda x: x[0])
+    return candidates[0][1].uci()
+
+
+# Простой тест, если запустил файл напрямую
+if __name__ == "__main__":
+    print(f"Движок: {NAME} (уровень: {LEVEL})")
+    print(f"Лимиты: risk_max={RISK_LIMIT}, eval_max={EVAL_LIMIT}")
+    
+    # Стартовая позиция
+    start_fen = chess.STARTING_FEN
+    best = pick_move(start_fen)
+    print(f"Стартовая позиция -> лучший ход: {best}")
+    
+    # Мат в 1 ход (белые: Ra8#, черный король на g8)
+    mate_fen = "6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1"
+    best_mate = pick_move(mate_fen)
+    print(f"Мат в 1 ход -> лучший ход: {best_mate} (ожидалось a1a8)")

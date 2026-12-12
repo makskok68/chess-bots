@@ -1,0 +1,49 @@
+[
+  {
+    "key": "reserve_medium",
+    "name": "Reserve Medium",
+    "positions": {
+      "start": {
+        "ok": true,
+        "note": "g1f3",
+        "ms": 43.3
+      },
+      "mate-in-1": {
+        "ok": true,
+        "note": "mate",
+        "ms": 6.8
+      },
+      "free-queen": {
+        "ok": true,
+        "note": "took queen",
+        "ms": 9.9
+      },
+      "en-passant": {
+        "ok": true,
+        "note": "e.p. ok",
+        "ms": 2.5
+      },
+      "promotion": {
+        "ok": true,
+        "note": "promo ok",
+        "ms": 2.2
+      },
+      "in-check": {
+        "ok": true,
+        "note": "e1e2",
+        "ms": 2.3
+      },
+      "endgame": {
+        "ok": true,
+        "note": "a1b1",
+        "ms": 4.2
+      }
+    },
+    "errors": [],
+    "avg_ms": 10.2,
+    "max_ms": 43.33684599259868,
+    "distinct_start": 3,
+    "selfplay": 8,
+    "level": "medium"
+  }
+]

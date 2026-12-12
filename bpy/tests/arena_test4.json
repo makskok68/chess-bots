@@ -1,0 +1,1213 @@
+{
+  "a": "medium",
+  "b": "test4_medium",
+  "a_wins": 92,
+  "b_wins": 100,
+  "draws": 8,
+  "errors": 0,
+  "games": 200,
+  "details": [
+    {
+      "game": 1,
+      "white": "medium",
+      "result": "0-1",
+      "why": "material -1980"
+    },
+    {
+      "game": 2,
+      "white": "test4_medium",
+      "result": "1-0",
+      "why": "board"
+    },
+    {
+      "game": 3,
+      "white": "medium",
+      "result": "0-1",
+      "why": "board"
+    },
+    {
+      "game": 4,
+      "white": "test4_medium",
+      "result": "1-0",
+      "why": "board"
+    },
+    {
+      "game": 5,
+      "white": "medium",
+      "result": "0-1",
+      "why": "board"
+    },
+    {
+      "game": 6,
+      "white": "test4_medium",
+      "result": "0-1",
+      "why": "board"
+    },
+    {
+      "game": 7,
+      "white": "medium",
+      "result": "0-1",
+      "why": "material -420"
+    },
+    {
+      "game": 8,
+      "white": "test4_medium",
+      "result": "0-1",
+      "why": "board"
+    },
+    {
+      "game": 9,
+      "white": "medium",
+      "result": "1-0",
+      "why": "board"
+    },
+    {
+      "game": 10,
+      "white": "test4_medium",
+      "result": "1-0",
+      "why": "board"
+    },
+    {
+      "game": 11,
+      "white": "medium",
+      "result": "1-0",
+      "why": "material +520"
+    },
+    {
+      "game": 12,
+      "white": "test4_medium",
+      "result": "1-0",
+      "why": "board"
+    },
+    {
+      "game": 13,
+      "white": "medium",
+      "result": "1-0",
+      "why": "board"
+    },
+    {
+      "game": 14,
+      "white": "test4_medium",
+      "result": "1-0",
+      "why": "material +680"
+    },
+    {
+      "game": 15,
+      "white": "medium",
+      "result": "1/2-1/2",
+      "why": "board"
+    },
+    {
+      "game": 16,
+      "white": "test4_medium",
+      "result": "1/2-1/2",
+      "why": "material<=0.5"
+    },
+    {
+      "game": 17,
+      "white": "medium",
+      "result": "1-0",
+      "why": "board"
+    },
+    {
+      "game": 18,
+      "white": "test4_medium",
+      "result": "1-0",
+      "why": "board"
+    },
+    {
+      "game": 19,
+      "white": "medium",
+      "result": "0-1",
+      "why": "material -1750"
+    },
+    {
+      "game": 20,
+      "white": "test4_medium",
+      "result": "1-0",
+      "why": "board"
+    },
+    {
+      "game": 21,
+      "white": "medium",
+      "result": "0-1",
+      "why": "material -1610"
+    },
+    {
+      "game": 22,
+      "white": "test4_medium",
+      "result": "1-0",
+      "why": "material +1240"
+    },
+    {
+      "game": 23,
+      "white": "medium",
+      "result": "1-0",
+      "why": "material +1440"
+    },
+    {
+      "game": 24,
+      "white": "test4_medium",
+      "result": "1-0",
+      "why": "material +1650"
+    },
+    {
+      "game": 25,
+      "white": "medium",
+      "result": "0-1",
+      "why": "material -770"
+    },
+    {
+      "game": 26,
+      "white": "test4_medium",
+      "result": "1-0",
+      "why": "board"
+    },
+    {
+      "game": 27,
+      "white": "medium",
+      "result": "0-1",
+      "why": "board"
+    },
+    {
+      "game": 28,
+      "white": "test4_medium",
+      "result": "1-0",
+      "why": "board"
+    },
+    {
+      "game": 29,
+      "white": "medium",
+      "result": "0-1",
+      "why": "board"
+    },
+    {
+      "game": 30,
+      "white": "test4_medium",
+      "result": "1-0",
+      "why": "board"
+    },
+    {
+      "game": 31,
+      "white": "medium",
+      "result": "1-0",
+      "why": "board"
+    },
+    {
+      "game": 32,
+      "white": "test4_medium",
+      "result": "0-1",
+      "why": "board"
+    },
+    {
+      "game": 33,
+      "white": "medium",
+      "result": "1-0",
+      "why": "board"
+    },
+    {
+      "game": 34,
+      "white": "test4_medium",
+      "result": "1-0",
+      "why": "material +1650"
+    },
+    {
+      "game": 35,
+      "white": "medium",
+      "result": "0-1",
+      "why": "board"
+    },
+    {
+      "game": 36,
+      "white": "test4_medium",
+      "result": "1-0",
+      "why": "material +1370"
+    },
+    {
+      "game": 37,
+      "white": "medium",
+      "result": "0-1",
+      "why": "board"
+    },
+    {
+      "game": 38,
+      "white": "test4_medium",
+      "result": "0-1",
+      "why": "material -700"
+    },
+    {
+      "game": 39,
+      "white": "medium",
+      "result": "1-0",
+      "why": "material +620"
+    },
+    {
+      "game": 40,
+      "white": "test4_medium",
+      "result": "1-0",
+      "why": "material +1750"
+    },
+    {
+      "game": 41,
+      "white": "medium",
+      "result": "0-1",
+      "why": "material -450"
+    },
+    {
+      "game": 42,
+      "white": "test4_medium",
+      "result": "1-0",
+      "why": "board"
+    },
+    {
+      "game": 43,
+      "white": "medium",
+      "result": "1-0",
+      "why": "material +1350"
+    },
+    {
+      "game": 44,
+      "white": "test4_medium",
+      "result": "0-1",
+      "why": "material -1680"
+    },
+    {
+      "game": 45,
+      "white": "medium",
+      "result": "1-0",
+      "why": "material +250"
+    },
+    {
+      "game": 46,
+      "white": "test4_medium",
+      "result": "1-0",
+      "why": "material +790"
+    },
+    {
+      "game": 47,
+      "white": "medium",
+      "result": "0-1",
+      "why": "material -500"
+    },
+    {
+      "game": 48,
+      "white": "test4_medium",
+      "result": "1-0",
+      "why": "board"
+    },
+    {
+      "game": 49,
+      "white": "medium",
+      "result": "0-1",
+      "why": "material -1920"
+    },
+    {
+      "game": 50,
+      "white": "test4_medium",
+      "result": "1-0",
+      "why": "board"
+    },
+    {
+      "game": 51,
+      "white": "medium",
+      "result": "0-1",
+      "why": "board"
+    },
+    {
+      "game": 52,
+      "white": "test4_medium",
+      "result": "0-1",
+      "why": "material -800"
+    },
+    {
+      "game": 53,
+      "white": "medium",
+      "result": "0-1",
+      "why": "material -750"
+    },
+    {
+      "game": 54,
+      "white": "test4_medium",
+      "result": "1-0",
+      "why": "board"
+    },
+    {
+      "game": 55,
+      "white": "medium",
+      "result": "0-1",
+      "why": "material -930"
+    },
+    {
+      "game": 56,
+      "white": "test4_medium",
+      "result": "0-1",
+      "why": "material -830"
+    },
+    {
+      "game": 57,
+      "white": "medium",
+      "result": "1-0",
+      "why": "board"
+    },
+    {
+      "game": 58,
+      "white": "test4_medium",
+      "result": "0-1",
+      "why": "board"
+    },
+    {
+      "game": 59,
+      "white": "medium",
+      "result": "1-0",
+      "why": "board"
+    },
+    {
+      "game": 60,
+      "white": "test4_medium",
+      "result": "1/2-1/2",
+      "why": "material<=0.5"
+    },
+    {
+      "game": 61,
+      "white": "medium",
+      "result": "1-0",
+      "why": "material +280"
+    },
+    {
+      "game": 62,
+      "white": "test4_medium",
+      "result": "0-1",
+      "why": "material -840"
+    },
+    {
+      "game": 63,
+      "white": "medium",
+      "result": "1-0",
+      "why": "board"
+    },
+    {
+      "game": 64,
+      "white": "test4_medium",
+      "result": "1-0",
+      "why": "material +110"
+    },
+    {
+      "game": 65,
+      "white": "medium",
+      "result": "0-1",
+      "why": "board"
+    },
+    {
+      "game": 66,
+      "white": "test4_medium",
+      "result": "0-1",
+      "why": "material -1550"
+    },
+    {
+      "game": 67,
+      "white": "medium",
+      "result": "0-1",
+      "why": "material -920"
+    },
+    {
+      "game": 68,
+      "white": "test4_medium",
+      "result": "0-1",
+      "why": "material -840"
+    },
+    {
+      "game": 69,
+      "white": "medium",
+      "result": "0-1",
+      "why": "material -830"
+    },
+    {
+      "game": 70,
+      "white": "test4_medium",
+      "result": "0-1",
+      "why": "material -1750"
+    },
+    {
+      "game": 71,
+      "white": "medium",
+      "result": "1-0",
+      "why": "material +420"
+    },
+    {
+      "game": 72,
+      "white": "test4_medium",
+      "result": "0-1",
+      "why": "board"
+    },
+    {
+      "game": 73,
+      "white": "medium",
+      "result": "0-1",
+      "why": "board"
+    },
+    {
+      "game": 74,
+      "white": "test4_medium",
+      "result": "1-0",
+      "why": "material +2580"
+    },
+    {
+      "game": 75,
+      "white": "medium",
+      "result": "1-0",
+      "why": "board"
+    },
+    {
+      "game": 76,
+      "white": "test4_medium",
+      "result": "0-1",
+      "why": "board"
+    },
+    {
+      "game": 77,
+      "white": "medium",
+      "result": "0-1",
+      "why": "material -220"
+    },
+    {
+      "game": 78,
+      "white": "test4_medium",
+      "result": "1-0",
+      "why": "board"
+    },
+    {
+      "game": 79,
+      "white": "medium",
+      "result": "0-1",
+      "why": "material -50"
+    },
+    {
+      "game": 80,
+      "white": "test4_medium",
+      "result": "0-1",
+      "why": "board"
+    },
+    {
+      "game": 81,
+      "white": "medium",
+      "result": "1-0",
+      "why": "material +300"
+    },
+    {
+      "game": 82,
+      "white": "test4_medium",
+      "result": "0-1",
+      "why": "material -870"
+    },
+    {
+      "game": 83,
+      "white": "medium",
+      "result": "1/2-1/2",
+      "why": "material<=0.5"
+    },
+    {
+      "game": 84,
+      "white": "test4_medium",
+      "result": "1-0",
+      "why": "board"
+    },
+    {
+      "game": 85,
+      "white": "medium",
+      "result": "1-0",
+      "why": "material +950"
+    },
+    {
+      "game": 86,
+      "white": "test4_medium",
+      "result": "0-1",
+      "why": "board"
+    },
+    {
+      "game": 87,
+      "white": "medium",
+      "result": "1-0",
+      "why": "board"
+    },
+    {
+      "game": 88,
+      "white": "test4_medium",
+      "result": "1-0",
+      "why": "material +670"
+    },
+    {
+      "game": 89,
+      "white": "medium",
+      "result": "1-0",
+      "why": "board"
+    },
+    {
+      "game": 90,
+      "white": "test4_medium",
+      "result": "1/2-1/2",
+      "why": "board"
+    },
+    {
+      "game": 91,
+      "white": "medium",
+      "result": "0-1",
+      "why": "material -3200"
+    },
+    {
+      "game": 92,
+      "white": "test4_medium",
+      "result": "1-0",
+      "why": "board"
+    },
+    {
+      "game": 93,
+      "white": "medium",
+      "result": "0-1",
+      "why": "material -1360"
+    },
+    {
+      "game": 94,
+      "white": "test4_medium",
+      "result": "1-0",
+      "why": "board"
+    },
+    {
+      "game": 95,
+      "white": "medium",
+      "result": "1-0",
+      "why": "board"
+    },
+    {
+      "game": 96,
+      "white": "test4_medium",
+      "result": "0-1",
+      "why": "material -160"
+    },
+    {
+      "game": 97,
+      "white": "medium",
+      "result": "1-0",
+      "why": "material +2480"
+    },
+    {
+      "game": 98,
+      "white": "test4_medium",
+      "result": "1-0",
+      "why": "material +180"
+    },
+    {
+      "game": 99,
+      "white": "medium",
+      "result": "0-1",
+      "why": "material -1250"
+    },
+    {
+      "game": 100,
+      "white": "test4_medium",
+      "result": "0-1",
+      "why": "board"
+    },
+    {
+      "game": 101,
+      "white": "medium",
+      "result": "1-0",
+      "why": "material +2750"
+    },
+    {
+      "game": 102,
+      "white": "test4_medium",
+      "result": "0-1",
+      "why": "board"
+    },
+    {
+      "game": 103,
+      "white": "medium",
+      "result": "1-0",
+      "why": "material +1250"
+    },
+    {
+      "game": 104,
+      "white": "test4_medium",
+      "result": "0-1",
+      "why": "board"
+    },
+    {
+      "game": 105,
+      "white": "medium",
+      "result": "1-0",
+      "why": "material +1630"
+    },
+    {
+      "game": 106,
+      "white": "test4_medium",
+      "result": "1-0",
+      "why": "board"
+    },
+    {
+      "game": 107,
+      "white": "medium",
+      "result": "0-1",
+      "why": "board"
+    },
+    {
+      "game": 108,
+      "white": "test4_medium",
+      "result": "0-1",
+      "why": "board"
+    },
+    {
+      "game": 109,
+      "white": "medium",
+      "result": "1-0",
+      "why": "material +1590"
+    },
+    {
+      "game": 110,
+      "white": "test4_medium",
+      "result": "1-0",
+      "why": "board"
+    },
+    {
+      "game": 111,
+      "white": "medium",
+      "result": "1-0",
+      "why": "material +2950"
+    },
+    {
+      "game": 112,
+      "white": "test4_medium",
+      "result": "0-1",
+      "why": "material -1750"
+    },
+    {
+      "game": 113,
+      "white": "medium",
+      "result": "0-1",
+      "why": "material -1010"
+    },
+    {
+      "game": 114,
+      "white": "test4_medium",
+      "result": "0-1",
+      "why": "board"
+    },
+    {
+      "game": 115,
+      "white": "medium",
+      "result": "0-1",
+      "why": "board"
+    },
+    {
+      "game": 116,
+      "white": "test4_medium",
+      "result": "1-0",
+      "why": "board"
+    },
+    {
+      "game": 117,
+      "white": "medium",
+      "result": "1/2-1/2",
+      "why": "board"
+    },
+    {
+      "game": 118,
+      "white": "test4_medium",
+      "result": "0-1",
+      "why": "material -3020"
+    },
+    {
+      "game": 119,
+      "white": "medium",
+      "result": "0-1",
+      "why": "material -920"
+    },
+    {
+      "game": 120,
+      "white": "test4_medium",
+      "result": "0-1",
+      "why": "material -300"
+    },
+    {
+      "game": 121,
+      "white": "medium",
+      "result": "0-1",
+      "why": "material -800"
+    },
+    {
+      "game": 122,
+      "white": "test4_medium",
+      "result": "0-1",
+      "why": "board"
+    },
+    {
+      "game": 123,
+      "white": "medium",
+      "result": "1-0",
+      "why": "board"
+    },
+    {
+      "game": 124,
+      "white": "test4_medium",
+      "result": "0-1",
+      "why": "board"
+    },
+    {
+      "game": 125,
+      "white": "medium",
+      "result": "0-1",
+      "why": "board"
+    },
+    {
+      "game": 126,
+      "white": "test4_medium",
+      "result": "0-1",
+      "why": "material -1670"
+    },
+    {
+      "game": 127,
+      "white": "medium",
+      "result": "1-0",
+      "why": "material +2550"
+    },
+    {
+      "game": 128,
+      "white": "test4_medium",
+      "result": "1-0",
+      "why": "material +1330"
+    },
+    {
+      "game": 129,
+      "white": "medium",
+      "result": "1-0",
+      "why": "material +2550"
+    },
+    {
+      "game": 130,
+      "white": "test4_medium",
+      "result": "0-1",
+      "why": "material -930"
+    },
+    {
+      "game": 131,
+      "white": "medium",
+      "result": "0-1",
+      "why": "material -1600"
+    },
+    {
+      "game": 132,
+      "white": "test4_medium",
+      "result": "0-1",
+      "why": "board"
+    },
+    {
+      "game": 133,
+      "white": "medium",
+      "result": "1-0",
+      "why": "material +2570"
+    },
+    {
+      "game": 134,
+      "white": "test4_medium",
+      "result": "0-1",
+      "why": "material -3600"
+    },
+    {
+      "game": 135,
+      "white": "medium",
+      "result": "1-0",
+      "why": "board"
+    },
+    {
+      "game": 136,
+      "white": "test4_medium",
+      "result": "1-0",
+      "why": "board"
+    },
+    {
+      "game": 137,
+      "white": "medium",
+      "result": "0-1",
+      "why": "board"
+    },
+    {
+      "game": 138,
+      "white": "test4_medium",
+      "result": "1-0",
+      "why": "board"
+    },
+    {
+      "game": 139,
+      "white": "medium",
+      "result": "0-1",
+      "why": "material -100"
+    },
+    {
+      "game": 140,
+      "white": "test4_medium",
+      "result": "1-0",
+      "why": "board"
+    },
+    {
+      "game": 141,
+      "white": "medium",
+      "result": "1-0",
+      "why": "board"
+    },
+    {
+      "game": 142,
+      "white": "test4_medium",
+      "result": "1-0",
+      "why": "material +1320"
+    },
+    {
+      "game": 143,
+      "white": "medium",
+      "result": "0-1",
+      "why": "material -2350"
+    },
+    {
+      "game": 144,
+      "white": "test4_medium",
+      "result": "0-1",
+      "why": "board"
+    },
+    {
+      "game": 145,
+      "white": "medium",
+      "result": "1-0",
+      "why": "board"
+    },
+    {
+      "game": 146,
+      "white": "test4_medium",
+      "result": "1-0",
+      "why": "material +1230"
+    },
+    {
+      "game": 147,
+      "white": "medium",
+      "result": "0-1",
+      "why": "material -1130"
+    },
+    {
+      "game": 148,
+      "white": "test4_medium",
+      "result": "0-1",
+      "why": "board"
+    },
+    {
+      "game": 149,
+      "white": "medium",
+      "result": "1/2-1/2",
+      "why": "board"
+    },
+    {
+      "game": 150,
+      "white": "test4_medium",
+      "result": "1-0",
+      "why": "board"
+    },
+    {
+      "game": 151,
+      "white": "medium",
+      "result": "1-0",
+      "why": "material +2100"
+    },
+    {
+      "game": 152,
+      "white": "test4_medium",
+      "result": "1-0",
+      "why": "material +670"
+    },
+    {
+      "game": 153,
+      "white": "medium",
+      "result": "1-0",
+      "why": "material +740"
+    },
+    {
+      "game": 154,
+      "white": "test4_medium",
+      "result": "0-1",
+      "why": "material -850"
+    },
+    {
+      "game": 155,
+      "white": "medium",
+      "result": "0-1",
+      "why": "material -320"
+    },
+    {
+      "game": 156,
+      "white": "test4_medium",
+      "result": "0-1",
+      "why": "material -1850"
+    },
+    {
+      "game": 157,
+      "white": "medium",
+      "result": "0-1",
+      "why": "board"
+    },
+    {
+      "game": 158,
+      "white": "test4_medium",
+      "result": "1-0",
+      "why": "material +930"
+    },
+    {
+      "game": 159,
+      "white": "medium",
+      "result": "1-0",
+      "why": "board"
+    },
+    {
+      "game": 160,
+      "white": "test4_medium",
+      "result": "0-1",
+      "why": "material -2400"
+    },
+    {
+      "game": 161,
+      "white": "medium",
+      "result": "0-1",
+      "why": "board"
+    },
+    {
+      "game": 162,
+      "white": "test4_medium",
+      "result": "0-1",
+      "why": "material -250"
+    },
+    {
+      "game": 163,
+      "white": "medium",
+      "result": "1-0",
+      "why": "board"
+    },
+    {
+      "game": 164,
+      "white": "test4_medium",
+      "result": "1-0",
+      "why": "board"
+    },
+    {
+      "game": 165,
+      "white": "medium",
+      "result": "0-1",
+      "why": "material -100"
+    },
+    {
+      "game": 166,
+      "white": "test4_medium",
+      "result": "1-0",
+      "why": "material +1130"
+    },
+    {
+      "game": 167,
+      "white": "medium",
+      "result": "1-0",
+      "why": "material +870"
+    },
+    {
+      "game": 168,
+      "white": "test4_medium",
+      "result": "1-0",
+      "why": "material +350"
+    },
+    {
+      "game": 169,
+      "white": "medium",
+      "result": "0-1",
+      "why": "board"
+    },
+    {
+      "game": 170,
+      "white": "test4_medium",
+      "result": "0-1",
+      "why": "board"
+    },
+    {
+      "game": 171,
+      "white": "medium",
+      "result": "1-0",
+      "why": "board"
+    },
+    {
+      "game": 172,
+      "white": "test4_medium",
+      "result": "1-0",
+      "why": "material +3270"
+    },
+    {
+      "game": 173,
+      "white": "medium",
+      "result": "0-1",
+      "why": "board"
+    },
+    {
+      "game": 174,
+      "white": "test4_medium",
+      "result": "1-0",
+      "why": "board"
+    },
+    {
+      "game": 175,
+      "white": "medium",
+      "result": "0-1",
+      "why": "board"
+    },
+    {
+      "game": 176,
+      "white": "test4_medium",
+      "result": "1-0",
+      "why": "board"
+    },
+    {
+      "game": 177,
+      "white": "medium",
+      "result": "1-0",
+      "why": "board"
+    },
+    {
+      "game": 178,
+      "white": "test4_medium",
+      "result": "0-1",
+      "why": "material -1210"
+    },
+    {
+      "game": 179,
+      "white": "medium",
+      "result": "1-0",
+      "why": "material +2030"
+    },
+    {
+      "game": 180,
+      "white": "test4_medium",
+      "result": "0-1",
+      "why": "material -2680"
+    },
+    {
+      "game": 181,
+      "white": "medium",
+      "result": "1/2-1/2",
+      "why": "board"
+    },
+    {
+      "game": 182,
+      "white": "test4_medium",
+      "result": "1-0",
+      "why": "material +1450"
+    },
+    {
+      "game": 183,
+      "white": "medium",
+      "result": "1-0",
+      "why": "board"
+    },
+    {
+      "game": 184,
+      "white": "test4_medium",
+      "result": "0-1",
+      "why": "material -590"
+    },
+    {
+      "game": 185,
+      "white": "medium",
+      "result": "0-1",
+      "why": "material -350"
+    },
+    {
+      "game": 186,
+      "white": "test4_medium",
+      "result": "1-0",
+      "why": "board"
+    },
+    {
+      "game": 187,
+      "white": "medium",
+      "result": "0-1",
+      "why": "material -400"
+    },
+    {
+      "game": 188,
+      "white": "test4_medium",
+      "result": "1-0",
+      "why": "material +1400"
+    },
+    {
+      "game": 189,
+      "white": "medium",
+      "result": "0-1",
+      "why": "material -3380"
+    },
+    {
+      "game": 190,
+      "white": "test4_medium",
+      "result": "1-0",
+      "why": "material +1620"
+    },
+    {
+      "game": 191,
+      "white": "medium",
+      "result": "1-0",
+      "why": "board"
+    },
+    {
+      "game": 192,
+      "white": "test4_medium",
+      "result": "0-1",
+      "why": "board"
+    },
+    {
+      "game": 193,
+      "white": "medium",
+      "result": "1-0",
+      "why": "material +370"
+    },
+    {
+      "game": 194,
+      "white": "test4_medium",
+      "result": "0-1",
+      "why": "board"
+    },
+    {
+      "game": 195,
+      "white": "medium",
+      "result": "0-1",
+      "why": "board"
+    },
+    {
+      "game": 196,
+      "white": "test4_medium",
+      "result": "0-1",
+      "why": "material -720"
+    },
+    {
+      "game": 197,
+      "white": "medium",
+      "result": "0-1",
+      "why": "material -2500"
+    },
+    {
+      "game": 198,
+      "white": "test4_medium",
+      "result": "0-1",
+      "why": "material -1100"
+    },
+    {
+      "game": 199,
+      "white": "medium",
+      "result": "1-0",
+      "why": "material +740"
+    },
+    {
+      "game": 200,
+      "white": "test4_medium",
+      "result": "1-0",
+      "why": "board"
+    }
+  ],
+  "score_a": 96.0,
+  "score_b": 104.0
+}

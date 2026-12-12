@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ru" data-theme="light-purple">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Шахматы — Настройки</title>
+<link rel="stylesheet" href="/index.css">
+</head>
+<body>
+<main class="menu">
+  <h1 class="menu__title">Шахматы</h1>
+  <p class="menu__subtitle">Настройки партии</p>
+
+  <!-- Тема -->
+  <section class="field">
+    <div class="field__label">Тема</div>
+    <div class="select" id="themeSelect" tabindex="0" role="combobox" aria-haspopup="listbox" aria-expanded="false">
+      <div class="select__value">
+        <span class="swatch" data-swatch></span>
+        <span data-label>Light Purple</span>
+      </div>
+      <svg class="select__chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg>
+      <ul class="select__menu" role="listbox" hidden>
+        <li role="option" data-value="light-purple"><span class="swatch" data-swatch="light-purple"></span>Light Purple</li>
+        <li role="option" data-value="dark-purple"><span class="swatch" data-swatch="dark-purple"></span>Dark Purple</li>
+        <li role="option" data-value="light-green"><span class="swatch" data-swatch="light-green"></span>Light Green</li>
+        <li role="option" data-value="dark-green"><span class="swatch" data-swatch="dark-green"></span>Dark Green</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- Белые -->
+  <section class="field">
+    <div class="field__label">Белые</div>
+    <div class="select" data-side="white" tabindex="0" role="combobox" aria-haspopup="listbox" aria-expanded="false">
+      <div class="select__value" data-label>Человек</div>
+      <svg class="select__chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg>
+      <ul class="select__menu" role="listbox" hidden></ul>
+    </div>
+  </section>
+
+  <!-- Чёрные -->
+  <section class="field">
+    <div class="field__label">Чёрные</div>
+    <div class="select" data-side="black" tabindex="0" role="combobox" aria-haspopup="listbox" aria-expanded="false">
+      <div class="select__value" data-label>Человек</div>
+      <svg class="select__chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg>
+      <ul class="select__menu" role="listbox" hidden></ul>
+    </div>
+  </section>
+
+  <!-- Задержка ботов -->
+  <section class="field">
+    <div class="field__label">Задержка бота</div>
+    <div class="select" id="delaySelect" tabindex="0" role="combobox" aria-haspopup="listbox" aria-expanded="false">
+      <div class="select__value" data-label>1 с</div>
+      <svg class="select__chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg>
+      <ul class="select__menu" role="listbox" hidden>
+        <li role="option" data-value="0">Без задержки</li>
+        <li role="option" data-value="0.5">0.5 с</li>
+        <li role="option" data-value="1">1 с</li>
+        <li role="option" data-value="2">2 с</li>
+        <li role="option" data-value="3">3 с</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- Комментатор -->
+  <section class="field">
+    <div class="field__label">Комментатор</div>
+    <div class="select" id="commentatorSelect" tabindex="0" role="combobox" aria-haspopup="listbox" aria-expanded="false">
+      <div class="select__value" data-label>Последний</div>
+      <svg class="select__chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg>
+      <ul class="select__menu" role="listbox" hidden>
+        <li role="option" data-value="latest">Последний</li>
+        <li role="option" data-value="none">Без комментатора</li>
+      </ul>
+    </div>
+  </section>
+
+  <button type="button" class="btn btn--filled menu__start" id="startBtn">Начать игру</button>
+</main>
+<script src="/index.js"></script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+{
+  "not-impossible.bb": {
+    "error": null,
+    "kind": "executable",
+    "level": "medium",
+    "loaded_at": "2026-12-09T14:15:29",
+    "movetime_ms": 5000,
+    "name": "not-impossible",
+    "sha256": "ea3b5ee7bda6f8d364e9f818376f2e86a96bd60257e82da13c5e1194154ce34c",
+    "status": "ok"
+  },
+  "stockfish.bb": {
+    "error": null,
+    "kind": "uci",
+    "level": "hard",
+    "loaded_at": "2026-12-09T14:15:32",
+    "movetime_ms": 500,
+    "name": "Stockfish 19",
+    "sha256": "ffd8fc2004d3d19f9fdab95d84c92709aea92e8d3af405eda0b281b23cf1daf8",
+    "status": "ok"
+  }
+}

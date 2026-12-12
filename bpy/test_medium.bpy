@@ -1,0 +1,150 @@
+"""Test Medium bot — 2-ply поиск с оценкой материала.
+
+Уровень: medium (limit 100 по спеке). Стратегия:
+- перебираем свои ходы,
+- для каждого смотрим, что соперник может взять в ответ (1 ply),
+- оцениваем материальный итог с учётом PST (piece-square table),
+- финальный выбор — среди «риск ≤ LIMIT» с приоритетом лучшего итога,
+  плюс лёгкий рандом, чтобы партии не были клонами.
+"""
+
+import random
+
+import chess
+
+NAME = "Test Medium"
+LEVEL = "medium"
+
+LIMIT = 100
+
+PIECE_VALUES = {
+    chess.PAWN: 100,
+    chess.KNIGHT: 320,
+    chess.BISHOP: 330,
+    chess.ROOK: 500,
+    chess.QUEEN: 900,
+    chess.KING: 20000,
+}
+
+# очень грубая PST: центр дороже, край дешевле
+CENTER_BONUS = {
+    chess.PAWN: 10,
+    chess.KNIGHT: 25,
+    chess.BISHOP: 20,
+    chess.ROOK: 10,
+    chess.QUEEN: 15,
+    chess.KING: 0,
+}
+CENTER_SQUARES = {
+    chess.D4, chess.D5, chess.E4, chess.E5,
+    chess.C4, chess.C5, chess.F4, chess.F5,
+}
+
+
+def pst_bonus(piece_type, sq):
+    if piece_type == chess.KING:
+        return 0
+    bonus = 0
+    if sq in CENTER_SQUARES:
+        bonus += CENTER_BONUS[piece_type]
+    rank = chess.square_rank(sq)
+    file = chess.square_file(sq)
+    # лёгкие фигуры на родной горизонтали — минус (не развиты)
+    if piece_type in (chess.KNIGHT, chess.BISHOP):
+        home = 0 if rank <= 3 else 7
+        # если фигура ещё не двигалась — не штрафуем на этом ходу, оценим позицию
+        pass
+    # пешки у края — плохо
+    if piece_type == chess.PAWN and (file in (0, 7)):
+        bonus -= 10
+    return bonus
+
+
+def eval_material(board):
+    """Плюс — хорошо для того, чей ход был до push (board уже после push)."""
+    score = 0
+    for sq, piece in board.piece_map().items():
+        val = PIECE_VALUES[piece.piece_type] + pst_bonus(piece.piece_type, sq)
+        if piece.color == chess.WHITE:
+            score += val
+        else:
+            score -= val
+    return score  # >0 = лучше белым
+
+
+def score_risk(board, move):
+    """Риск хода: 0 = учебный, больше = диче. Отдельно от «силы»."""
+    piece = board.piece_at(move.from_square)
+    if piece is None:
+        return LIMIT
+    pv = PIECE_VALUES[piece.piece_type]
+
+    test = board.copy()
+    test.push(move)
+    score = 0
+
+    attackers = test.attackers(not board.turn, move.to_square)
+    if attackers:
+        defenders = test.attackers(board.turn, move.to_square)
+        if not defenders:
+            score += pv // 50
+        else:
+            cheapest = min(PIECE_VALUES[test.piece_at(a).piece_type] for a in attackers)
+            score += max(0, (pv - cheapest) // 50)
+
+    if piece.piece_type == chess.QUEEN and board.fullmove_number < 8:
+        score += 5
+
+    return max(0, score)
+
+
+def evaluate_after(board, move, our_color):
+    """Грубый 1-ply: сделали ход, смотрим материальный итог после лучшего ответа соперника."""
+    test = board.copy()
+    test.push(move)
+
+    if test.is_checkmate():
+        return 100000
+    if test.is_stalemate() or test.is_insufficient_material():
+        return 0
+
+    material = eval_material(test)
+    # если сейчас оппонент может съесть что-то бесплатно — вычитаем
+    opp_moves = list(test.legal_moves)
+    worst_loss = 0
+    for reply in opp_moves:
+        captured = test.piece_at(reply.to_square)
+        if captured is None:
+            continue
+        # материальная выгода соперника от этого взятия
+        gain = PIECE_VALUES[captured.piece_type]
+        # атакующий может быть отбит — грубо игнорируем
+        if gain > worst_loss:
+            worst_loss = gain
+
+    our_advantage = material if our_color == chess.WHITE else -material
+    return our_advantage - worst_loss // 2
+
+
+def pick_move(fen):
+    board = chess.Board(fen)
+    legal = list(board.legal_moves)
+    if not legal:
+        return None
+
+    our_color = board.turn
+    scored = []
+    for m in legal:
+        risk = score_risk(board, m)
+        strength = evaluate_after(board, m, our_color)
+        scored.append((m, risk, strength))
+
+    # фильтр по риск-лимиту
+    allowed = [t for t in scored if t[1] <= LIMIT]
+    if not allowed:
+        allowed = sorted(scored, key=lambda t: t[1])[:5]
+
+    best = max(t[2] for t in allowed)
+    # среди почти-лучших (в пределах 20 очков) — случайный, для вариативности
+    top = [t for t in allowed if t[2] >= best - 20]
+    return random.choice(top)[0].uci()

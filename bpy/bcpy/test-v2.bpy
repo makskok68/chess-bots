@@ -1,0 +1,194 @@
+"""Commentator test3 — 3-ply анализ, знает кто человек а кто бот.
+
+Сравнивает сыгранный ход с лучшим в позиции через 3-ply alpha-beta.
+Если разница больше порога — сарказм / ругань. Если это лучший ход —
+похвала. События (мат, рокировка, промоушен) — приоритетно, без анализа.
+"""
+
+import json
+import random
+from pathlib import Path
+
+import chess
+
+NAME = "test-v2"
+RATING = 5012
+LIMIT = 16384
+INF = 10**9
+
+# глубина как функция от LIMIT
+def _depth_for_limit(limit):
+    if limit >= 8192:
+        return 3
+    if limit >= 1024:
+        return 2
+    return 1
+
+SEARCH_DEPTH = _depth_for_limit(LIMIT)  # 3 при 16384
+
+PIECE_VALUES = {
+    chess.PAWN: 100, chess.KNIGHT: 320, chess.BISHOP: 330,
+    chess.ROOK: 500, chess.QUEEN: 900, chess.KING: 20000,
+}
+
+# пороги "насколько был плох ход" в сантипешках
+BLUNDER_THR = LIMIT // 100     # 163
+INACCURACY_THR = LIMIT // 1000 # 16
+MATE_SCORE = 90000
+
+SKIP_CHANCE = {
+    "mate_found": 0.0,
+    "mate_missed_h": 0.0,
+    "mate_missed_b": 0.0,
+    "promotion": 0.0,
+    "blunder_h": 0.0,
+    "blunder_b": 0.3,
+    "inaccuracy_h": 0.2,
+    "inaccuracy_b": 0.6,
+    "castle": 0.5,
+    "capture": 0.6,
+    "check": 0.6,
+    "good": 0.9,
+    "quiet": 0.85,
+}
+
+_phrases = None
+
+
+def _load_phrases():
+    global _phrases
+    if _phrases is not None:
+        return _phrases
+    _phrases = {}
+    rbc = Path(__file__).parent / "rbc"
+    if not rbc.is_dir():
+        return _phrases
+    for f in sorted(rbc.glob("*.json")):
+        try:
+            data = json.loads(f.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        for cat, items in data.items():
+            if isinstance(items, list):
+                _phrases.setdefault(cat, []).extend(items)
+    return _phrases
+
+
+def _eval(board, perspective):
+    score = 0
+    for _, p in board.piece_map().items():
+        v = PIECE_VALUES[p.piece_type]
+        score += v if p.color == perspective else -v
+    return score
+
+
+def _order_moves(board, moves):
+    caps, others = [], []
+    for m in moves:
+        if board.is_capture(m):
+            caps.append(m)
+        else:
+            others.append(m)
+    return caps + others
+
+
+def _alpha_beta(board, perspective, depth, alpha, beta):
+    if board.is_checkmate():
+        return -MATE_SCORE if board.turn == perspective else MATE_SCORE
+    if board.is_stalemate() or board.is_insufficient_material():
+        return 0
+    if depth == 0:
+        return _eval(board, perspective)
+
+    moves = _order_moves(board, list(board.legal_moves))
+
+    if board.turn == perspective:
+        best = -INF
+        for m in moves:
+            board.push(m)
+            v = _alpha_beta(board, perspective, depth - 1, alpha, beta)
+            board.pop()
+            if v > best:
+                best = v
+            if best > alpha:
+                alpha = best
+            if alpha >= beta:
+                break
+        return best
+
+    worst = INF
+    for m in moves:
+        board.push(m)
+        v = _alpha_beta(board, perspective, depth - 1, alpha, beta)
+        board.pop()
+        if v < worst:
+            worst = v
+        if worst < beta:
+            beta = worst
+        if alpha >= beta:
+            break
+    return worst
+
+
+def _best_score(board, perspective, depth):
+    best = -INF
+    for m in _order_moves(board, list(board.legal_moves)):
+        board.push(m)
+        v = _alpha_beta(board, perspective, depth - 1, -INF, INF)
+        board.pop()
+        if v > best:
+            best = v
+    return best
+
+
+def _phrase(cat):
+    if random.random() < SKIP_CHANCE.get(cat, 0.5):
+        return None
+    pool = _load_phrases().get(cat) or []
+    return random.choice(pool) if pool else None
+
+
+def comment(fen_before, last_move_uci, history, context=None):
+    ctx = context or {}
+    try:
+        board = chess.Board(fen_before)
+        move = chess.Move.from_uci(last_move_uci)
+        if move not in board.legal_moves:
+            return None
+        mover = board.turn
+        after = board.copy()
+        after.push(move)
+    except Exception:
+        return None
+
+    mover_is_human = ctx.get("mover") == "human"
+    suffix = "h" if mover_is_human else "b"
+
+    # быстрые события — не тратим время на поиск
+    if after.is_checkmate():
+        return _phrase("mate_found")
+    if board.is_castling(move):
+        return _phrase("castle")
+    if move.promotion:
+        return _phrase("promotion")
+
+    # анализ: насколько сыгранный ход хуже лучшего
+    best = _best_score(board, mover, SEARCH_DEPTH)
+    actual = _alpha_beta(after, mover, SEARCH_DEPTH - 1, -INF, INF)
+    delta = best - actual
+
+    if best >= MATE_SCORE and actual < MATE_SCORE:
+        return _phrase(f"mate_missed_{suffix}")
+
+    if delta >= BLUNDER_THR:
+        return _phrase(f"blunder_{suffix}")
+    if delta >= INACCURACY_THR:
+        return _phrase(f"inaccuracy_{suffix}")
+
+    if board.is_capture(move):
+        return _phrase("capture")
+    if after.is_check():
+        return _phrase("check")
+    if delta == 0:
+        return _phrase("good")
+    return _phrase("quiet")

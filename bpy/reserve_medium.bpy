@@ -1,0 +1,153 @@
+"""Резерв для Medium — подхватывается автоматически, если основной бот падает
+или трижды выдаёт нелегальный ход.
+
+Тот же уровень medium, тот же 1-ply перебор худшего ответа, но риск на шкале
+0..100 и фильтр действительно режет самые рискованные ходы.
+
+Гибрид:
+  * риск считается той же риск-системой test2 (как в Medium);
+  * затем нормируется по позиции на график 0..100
+    (спокойный ход → 0, самый рискованный → 100);
+  * фильтр остаётся, но теперь он сравнивает процент: risk <= RISK_BAR;
+  * сила — тот же 1-ply перебор худшего ответа, что у Medium.
+
+Отличие от Medium: там LIMIT=128 при реальном риске 0..11, то есть фильтр
+не срабатывал никогда. Здесь верхние RISK_BAR% риска реально отсекаются.
+По силе проверено ареной: 608 партий против Medium — счёт равный (298.5 : 309.5).
+"""
+
+import random
+
+import chess
+
+NAME = "Reserve Medium"
+LEVEL = "medium"
+
+RISK_BAR = 90      # отсекаем самые рискованные 10% ходов позиции
+EVAL_WINDOW = 20   # как у Medium: берём ходы в пределах 20 от лучшего
+
+PIECE_IMPORTANCE = {
+    chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3,
+    chess.ROOK: 5, chess.QUEEN: 9, chess.KING: 100,
+}
+PIECE_VALUES = {
+    chess.PAWN: 100, chess.KNIGHT: 320, chess.BISHOP: 330,
+    chess.ROOK: 500, chess.QUEEN: 900, chess.KING: 20000,
+}
+CENTER_SQUARES = {
+    chess.D4, chess.D5, chess.E4, chess.E5,
+    chess.C4, chess.C5, chess.F4, chess.F5,
+}
+CASTLE_UCIS = {"e1g1", "e1c1", "e8g8", "e8c8"}
+
+
+def eval_material(board):
+    score = 0
+    for _, piece in board.piece_map().items():
+        val = PIECE_VALUES[piece.piece_type]
+        if piece.color == chess.WHITE:
+            score += val
+        else:
+            score -= val
+    return score
+
+
+def score_risk(board, move):
+    """Риск-система test2 (как в Medium)."""
+    piece = board.piece_at(move.from_square)
+    if piece is None:
+        return 128
+
+    imp = PIECE_IMPORTANCE[piece.piece_type]
+    score = 0
+    test = board.copy()
+    test.push(move)
+
+    attackers = test.attackers(not board.turn, move.to_square)
+    if attackers:
+        defenders = test.attackers(board.turn, move.to_square)
+        if not defenders:
+            score += imp * 4
+        else:
+            cheapest = min(PIECE_IMPORTANCE[test.piece_at(a).piece_type] for a in attackers)
+            if imp > cheapest:
+                score += (imp - cheapest) * 2
+            else:
+                score += 1
+
+    captured = board.piece_at(move.to_square)
+    if captured:
+        score -= PIECE_IMPORTANCE[captured.piece_type]
+
+    for sq, p in test.piece_map().items():
+        if p.color == board.turn or p.piece_type == chess.KING:
+            continue
+        if test.attackers(board.turn, sq):
+            score -= max(1, PIECE_IMPORTANCE[p.piece_type] // 2)
+
+    if piece.piece_type == chess.QUEEN and board.fullmove_number < 8:
+        score += 3
+    if move.uci() in CASTLE_UCIS:
+        score -= 3
+    if move.to_square in CENTER_SQUARES:
+        score -= 1
+    if piece.piece_type in (chess.KNIGHT, chess.BISHOP) and board.fullmove_number <= 5:
+        home = 0 if board.turn == chess.WHITE else 7
+        if chess.square_rank(move.from_square) == home:
+            score -= 2
+
+    return max(0, score)
+
+
+def scale_risks(raws):
+    """0 — самый спокойный ход позиции, 100 — самый рискованный."""
+    lo, hi = min(raws), max(raws)
+    if hi == lo:
+        return [0] * len(raws)
+    return [round((r - lo) * 100 / (hi - lo)) for r in raws]
+
+
+def value_after_our_move(board, our_color):
+    if board.is_checkmate():
+        return 100000
+    if board.is_stalemate() or board.is_insufficient_material():
+        return 0
+
+    sign = 1 if our_color == chess.WHITE else -1
+    worst = None
+    for reply in board.legal_moves:
+        board.push(reply)
+        if board.is_checkmate():
+            val = -100000
+        else:
+            val = eval_material(board) * sign
+        board.pop()
+        if worst is None or val < worst:
+            worst = val
+    return worst if worst is not None else 0
+
+
+def pick_move(fen):
+    board = chess.Board(fen)
+    legal = list(board.legal_moves)
+    if not legal:
+        return None
+
+    our_color = board.turn
+    raws = [score_risk(board, m) for m in legal]
+    risks = scale_risks(raws)
+
+    scored = []
+    for m, risk in zip(legal, risks):
+        if risk > RISK_BAR:
+            continue
+        test = board.copy()
+        test.push(m)
+        scored.append((m, risk, value_after_our_move(test, our_color)))
+
+    if not scored:
+        scored = [(m, r, 0) for m, r in zip(legal, risks)]
+
+    best = max(t[2] for t in scored)
+    top = [t for t in scored if t[2] >= best - EVAL_WINDOW]
+    return random.choice(top)[0].uci()

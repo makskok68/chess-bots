@@ -1,0 +1,100 @@
+"""Easy bot — взвешенный рандом по риск-системе test2.
+Лимит риска 62 (≈ рейтинг 200–300). Не смотрит вперёд,
+просто "не подставляйся и кусай", но с более широким коридором,
+чем Extra Easy (31).
+"""
+
+import random
+
+import chess
+
+NAME = "Easy"
+LEVEL = "easy"
+
+LIMIT = 62
+
+PIECE_IMPORTANCE = {
+    chess.PAWN: 1,
+    chess.KNIGHT: 3,
+    chess.BISHOP: 3,
+    chess.ROOK: 5,
+    chess.QUEEN: 9,
+    chess.KING: 100,
+}
+
+CASTLE_UCIS = {"e1g1", "e1c1", "e8g8", "e8c8"}
+CENTER = {chess.D4, chess.D5, chess.E4, chess.E5}
+
+
+def score_move(board, move):
+    piece = board.piece_at(move.from_square)
+    if piece is None:
+        return LIMIT
+
+    imp = PIECE_IMPORTANCE[piece.piece_type]
+    score = 0
+
+    test = board.copy()
+    test.push(move)
+
+    # 1. Наша фигура под атакой после хода — риск пропорционален важности
+    attackers = test.attackers(not board.turn, move.to_square)
+    if attackers:
+        defenders = test.attackers(board.turn, move.to_square)
+        if not defenders:
+            score += imp * 4
+        else:
+            cheapest = min(PIECE_IMPORTANCE[test.piece_at(a).piece_type] for a in attackers)
+            if imp > cheapest:
+                score += (imp - cheapest) * 2
+            else:
+                score += 1
+
+    # 2. Взятие вражеской фигуры — хорошо
+    captured = board.piece_at(move.to_square)
+    if captured:
+        score -= PIECE_IMPORTANCE[captured.piece_type]
+
+    # 3. Угроза вражеским фигурам — тоже хорошо
+    for sq, p in test.piece_map().items():
+        if p.color == board.turn or p.piece_type == chess.KING:
+            continue
+        if test.attackers(board.turn, sq):
+            score -= max(1, PIECE_IMPORTANCE[p.piece_type] // 2)
+
+    # 4. Ранний ферзь — риск
+    if piece.piece_type == chess.QUEEN and board.fullmove_number < 8:
+        score += 3
+
+    # 5. Рокировка — хорошо
+    if move.uci() in CASTLE_UCIS:
+        score -= 3
+
+    # 6. Центр — хорошо
+    if move.to_square in CENTER:
+        score -= 1
+
+    # 7. Развитие лёгких фигур с родной горизонтали в дебюте
+    if piece.piece_type in (chess.KNIGHT, chess.BISHOP) and board.fullmove_number <= 5:
+        home = 0 if board.turn == chess.WHITE else 7
+        if chess.square_rank(move.from_square) == home:
+            score -= 2
+
+    return max(0, score)
+
+
+def pick_move(fen):
+    board = chess.Board(fen)
+    legal = list(board.legal_moves)
+    if not legal:
+        return None
+
+    scored = [(m, score_move(board, m)) for m in legal]
+    allowed = [(m, s) for m, s in scored if s <= LIMIT]
+
+    if not allowed:
+        allowed = sorted(scored, key=lambda x: x[1])[:5]
+
+    weights = [max(1, LIMIT + 1 - s) for _, s in allowed]
+    move = random.choices([m for m, _ in allowed], weights=weights)[0]
+    return move.uci()

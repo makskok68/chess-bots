@@ -1,0 +1,205 @@
+"""Commentator test-v1.
+
+Говорит почти на каждый ход. Приоритет событий:
+  mate       — поставили мат
+  promotion  — превращение пешки
+  castle     — рокировка
+  die        — повесили фигуру
+  stupid     — упустили бесплатное взятие
+  praise     — взяли важную фигуру (конь, слон, ладья, ферзь)
+  capture    — взяли пешку
+  check      — шах
+  taunt      — соперник в минусе по материалу
+  quiet      — тихий ход
+
+Фразы — в rbc/*.json.
+"""
+
+import json
+import random
+from pathlib import Path
+
+import chess
+
+NAME = "test2-v1"
+RATING = 5012
+LIMIT = 1024
+
+PIECE_IMPORTANCE = {
+    chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3,
+    chess.ROOK: 5, chess.QUEEN: 9, chess.KING: 100,
+}
+
+PIECE_NAMES_RU = {
+    chess.PAWN: 'пешка', chess.KNIGHT: 'конь', chess.BISHOP: 'слон',
+    chess.ROOK: 'ладья', chess.QUEEN: 'ферзь', chess.KING: 'король',
+}
+
+SKIP_CHANCE = {
+    'mate': 0.0,
+    'promotion': 0.0,
+    'castle': 0.1,
+    'die': 0.05,
+    'stupid': 0.1,
+    'praise': 0.2,
+    'capture': 0.2,
+    'check': 0.2,
+    'taunt': 0.2,
+    'quiet': 0.15,
+}
+
+HUMAN_BOOST = {
+    'die': 0.03,
+    'stupid': 0.03,
+    'taunt': 0.03,
+}
+
+_phrases_cache = None
+
+
+def _load_phrases():
+    global _phrases_cache
+    if _phrases_cache is not None:
+        return _phrases_cache
+    _phrases_cache = {}
+    rbc = Path(__file__).parent / 'rbc'
+    if not rbc.is_dir():
+        return _phrases_cache
+    for f in sorted(rbc.glob('*.json')):
+        try:
+            data = json.loads(f.read_text(encoding='utf-8'))
+        except Exception:
+            continue
+        for cat, items in data.items():
+            if not isinstance(items, list):
+                continue
+            _phrases_cache.setdefault(cat, []).extend(items)
+    return _phrases_cache
+
+
+def _hanging_after(board, color):
+    result = []
+    for sq, p in board.piece_map().items():
+        if p.color != color or p.piece_type == chess.KING:
+            continue
+        if board.attackers(not color, sq) and not board.attackers(color, sq):
+            result.append((sq, p))
+    return result
+
+
+def _best_free_capture(board):
+    best_val, best_move = 0, None
+    for m in board.legal_moves:
+        if not board.is_capture(m):
+            continue
+        target = board.piece_at(m.to_square)
+        if target is None or target.piece_type == chess.KING:
+            continue
+        test = board.copy()
+        test.push(m)
+        if test.attackers(not board.turn, m.to_square):
+            continue
+        val = PIECE_IMPORTANCE[target.piece_type]
+        if val > best_val:
+            best_val, best_move = val, m
+    return best_val, best_move
+
+
+def _material_balance(board, color):
+    diff = 0
+    for _, p in board.piece_map().items():
+        if p.piece_type == chess.KING:
+            continue
+        v = PIECE_IMPORTANCE[p.piece_type]
+        diff += v if p.color == color else -v
+    return diff
+
+
+def comment(fen_before, last_move_uci, history, context=None):
+    context = context or {}
+    try:
+        board = chess.Board(fen_before)
+        move = chess.Move.from_uci(last_move_uci)
+        if move not in board.legal_moves:
+            return None
+        mover = board.turn
+        is_castle = board.is_castling(move)
+        is_promotion = move.promotion is not None
+        after = board.copy()
+        after.push(move)
+    except Exception:
+        return None
+
+    # суб-переменные, которые могут понадобиться в подстановках
+    free_move = None
+    new_hanging = []
+
+    if after.is_checkmate():
+        cat = 'mate'
+
+    elif is_promotion:
+        cat = 'promotion'
+
+    elif is_castle:
+        cat = 'castle'
+
+    else:
+        before_hanging = {sq for sq, _ in _hanging_after(board, mover)}
+        after_hanging = _hanging_after(after, mover)
+        new_hanging = [(sq, p) for sq, p in after_hanging if sq not in before_hanging]
+
+        hang_queen = any(p.piece_type == chess.QUEEN for _, p in new_hanging)
+        hang_heavy = any(
+            p.piece_type in (chess.ROOK, chess.BISHOP, chess.KNIGHT)
+            for _, p in new_hanging
+        )
+
+        capture_val = 0
+        if board.is_capture(move):
+            t = board.piece_at(move.to_square)
+            if t:
+                capture_val = PIECE_IMPORTANCE[t.piece_type]
+
+        is_check = after.is_check()
+
+        free_val, free_move = _best_free_capture(board)
+        missed = free_val - capture_val
+
+        mat = _material_balance(after, mover)
+
+        if hang_queen or hang_heavy:
+            cat = 'die'
+        elif missed >= 3:
+            cat = 'stupid'
+        elif capture_val >= 3:
+            cat = 'praise'
+        elif capture_val == 1:
+            cat = 'capture'
+        elif is_check:
+            cat = 'check'
+        elif mat < -5:
+            cat = 'taunt'
+        else:
+            cat = 'quiet'
+
+    skip = SKIP_CHANCE.get(cat, 0.15)
+    if context.get('mover') == 'human':
+        skip -= HUMAN_BOOST.get(cat, 0)
+    skip = max(0.0, min(1.0, skip))
+    if random.random() < skip:
+        return None
+
+    phrases = _load_phrases().get(cat) or []
+    if not phrases:
+        return None
+
+    phrase = random.choice(phrases)
+
+    if '{target}' in phrase and free_move is not None:
+        phrase = phrase.replace('{target}', chess.square_name(free_move.to_square))
+    if '{piece}' in phrase:
+        hung_type = new_hanging[0][1].piece_type if new_hanging else None
+        piece_name = PIECE_NAMES_RU.get(hung_type, 'фигура') if hung_type else 'фигура'
+        phrase = phrase.replace('{piece}', piece_name)
+
+    return phrase

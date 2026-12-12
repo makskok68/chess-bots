@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ru" data-theme="light-purple">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Шахматы — Партия</title>
+<link rel="stylesheet" href="/index.css">
+<link rel="stylesheet" href="/chess/game.css">
+</head>
+<body>
+<main class="game">
+  <header class="game__top">
+    <a class="game__back" href="/" aria-label="В меню">←</a>
+    <div class="game__status" id="status">Загрузка…</div>
+  </header>
+
+  <div class="history" id="history" aria-label="История ходов"></div>
+
+  <div class="board" id="board"></div>
+
+  <!-- Комментатор -->
+  <div class="commentator" id="commentator" hidden>
+    <img class="commentator__pawn" src="/assets/c_white.png" alt="">
+    <div class="commentator__bubble" id="commentBubble"></div>
+  </div>
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+</main>
+<script src="/chess/game.js"></script>
+</body>
+</html>
