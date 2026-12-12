@@ -30,9 +30,9 @@ ICON = "queen"
 
 SAMPLES = [
     "Всегда есть куда стремиться. Тебе в частности.",
+    "Slay — это не совет, детка. Это то, что я делаю каждое утро.",
     "Я покупаю пешек десятками. Тебе не по карману даже одна.",
-    "Соперник? Посмотрим, чего стоит эта так называемая «игра».",
-    "Может, назову тебя сука. Если будешь хорошо играть — подумаю.",
+    "Эта блядина претендует на мое место главной богатой суки. Что это значит? Вот что это значит.",
 ]
 
 LIMIT = 1024
@@ -49,6 +49,7 @@ PIECE_NAMES_UK = {
 
 SKIP_CHANCE = {
     'mate': 0.0,
+    'queens': 0.0,
     'promotion': 0.0,
     'castle': 0.5,
     'die': 0.05,
@@ -146,8 +147,15 @@ def comment(fen_before, last_move_uci, history, context=None):
 
     new_hanging = []
 
+    queens_count = sum(
+        1 for p in after.piece_map().values()
+        if p.piece_type == chess.QUEEN and p.color == mover
+    )
+
     if after.is_checkmate():
         cat = 'mate'
+    elif queens_count >= 4:
+        cat = 'queens'
     elif is_promotion:
         cat = 'promotion'
     elif is_castle:
