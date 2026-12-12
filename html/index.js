@@ -238,10 +238,14 @@ document.querySelectorAll('[data-side-tab]').forEach(btn => {
   });
 });
 
-/* плашка-переключатель тестовых ботов */
+/* плашка-переключатель тестовых ботов (+ кнопка «Тестовые» в строке) */
+const testBotsTab = document.getElementById('testBotsTab');
+
 function applyShowTestBots() {
   showTestChip.classList.toggle('is-on', showTestBots);
   showTestChip.setAttribute('aria-pressed', String(showTestBots));
+  testBotsTab.classList.toggle('is-active', showTestBots);
+  testBotsTab.setAttribute('aria-pressed', String(showTestBots));
   if (!showTestBots) {
     for (const side of ['white', 'black']) {
       if (sideChosen[side] !== 'human' && isGuestBot(sideChosen[side])) {
@@ -254,11 +258,14 @@ function applyShowTestBots() {
   localStorage.setItem(SHOW_TEST_KEY, showTestBots ? '1' : '0');
 }
 
-showTestChip.addEventListener('click', e => {
+function toggleShowTestBots(e) {
   e.stopPropagation();
   showTestBots = !showTestBots;
   applyShowTestBots();
-});
+}
+
+showTestChip.addEventListener('click', toggleShowTestBots);
+testBotsTab.addEventListener('click', toggleShowTestBots);
 
 async function loadBots() {
   try {

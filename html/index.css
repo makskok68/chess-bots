@@ -94,60 +94,61 @@ button { font: inherit; }
   letter-spacing: .04em;
 }
 
-/* ===== переключатель Белые | Чёрные ===== */
-.segments {
+/* ===== строка над кнопкой выбора: Белые | Чёрные | Тестовые ===== */
+.side-bar {
   display: flex;
-  border: 1.5px solid var(--outline);
-  border-radius: var(--radius-l);
-  overflow: hidden;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 2px;
 }
-.segments__btn {
+.bar-btn {
   position: relative;
-  flex: 1 1 0;
-  padding: 12px 10px 14px;
+  padding: 8px 14px 10px;
   border: 0;
+  border-radius: var(--radius-s) var(--radius-s) 0 0;
   background: transparent;
-  color: var(--on-surface);
+  color: var(--on-surface-variant);
   cursor: pointer;
-  transition: background .15s, color .15s;
+  font-size: .88rem;
+  transition: color .15s, background .15s;
 }
-.segments__btn + .segments__btn { border-left: 1.5px solid var(--outline); }
-.segments__btn::after {
+.bar-btn::after {
   content: "";
   position: absolute;
-  left: 22%; right: 22%; bottom: 0;
+  left: 10px; right: 10px; bottom: 0;
   height: 3px;
   border-radius: 3px 3px 0 0;
   background: transparent;
   transition: background .15s, box-shadow .15s;
 }
-.segments__btn:hover { background: var(--surface-variant); }
-.segments__btn.is-active { background: var(--secondary-container); font-weight: 500; }
-.segments__btn.is-active::after {
+.bar-btn:hover { background: var(--surface-variant); color: var(--on-surface); }
+.bar-btn.is-active { color: var(--primary); }
+.bar-btn.is-active::after {
   background: var(--primary);
   box-shadow: 0 1px 6px color-mix(in srgb, var(--primary) 60%, transparent);
+}
+.bar-sep {
+  align-self: center;
+  padding: 0 6px;
+  color: var(--outline-variant);
+  user-select: none;
 }
 
 /* ===== плашка тестовых ботов ===== */
 .chip {
-  align-self: flex-start;
+  align-self: center;
   border: 0;
-  border-radius: var(--radius-m);
+  border-radius: 10px;
   padding: 10px 16px;
   background: var(--primary-container);
   color: var(--on-primary-container);
   font-size: .9rem;
   cursor: pointer;
   user-select: none;
-  transition: background .15s, color .15s, box-shadow .15s, filter .15s;
+  transition: border-radius .25s ease, box-shadow .15s, filter .15s;
 }
 .chip:hover { filter: brightness(1.04); }
-.chip.is-on {
-  background: var(--primary);
-  color: var(--on-primary);
-  box-shadow: var(--elev-1);
-}
-.chip.is-on:hover { filter: brightness(1.06); }
+.chip.is-on { border-radius: 999px; box-shadow: var(--elev-1); }
 
 /* ===== иконка темы ===== */
 .icon-btn {
