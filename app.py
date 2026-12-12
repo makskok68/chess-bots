@@ -534,13 +534,33 @@ def _game_winner(result):
     return None
 
 
+def _new_game_id():
+    while True:
+        gid = uuid.uuid4().hex[:8]
+        if gid not in _games and not (GAMES_DIR / f"{gid}.json").exists():
+            return gid
+
+
+def _side_spec(spec):
+    if not isinstance(spec, dict):
+        return {"type": "human"}
+    out = {"type": spec.get("type", "human")}
+    if out["type"] == "bot":
+        out["bot"] = spec.get("bot")
+        out["level"] = spec.get("level", "medium")
+    return out
+
+
 def save_game(g):
     record = {
         "id": g["id"],
         "status": g["status"],
         "result": g["result"],
+        "fen": g["board"].fen(),
         "white": g["white"],
         "black": g["black"],
+        "bot_delay": g.get("bot_delay", 1.0),
+        "commentator_key": g.get("commentator_key"),
         "ply": len(g["history_san"]),
         "history_san": list(g["history_san"]),
         "updated_at": time.time(),
@@ -549,6 +569,50 @@ def save_game(g):
     tmp = path.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8")
     tmp.replace(path)
+
+
+def _load_game_record(gid):
+    if not re.fullmatch(r"[0-9a-f]{8}", str(gid)):
+        return None
+    path = GAMES_DIR / f"{gid}.json"
+    if not path.is_file():
+        return None
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def _game_from_record(record):
+    board = chess.Board()
+    try:
+        board = chess.Board(record["fen"])
+        for san in record.get("history_san", []):
+            board.push_san(san)
+    except ValueError:
+        try:
+            board = chess.Board(record["fen"])
+        except ValueError:
+            return None
+
+    g = {
+        "id": record["id"],
+        "board": board,
+        "white": _side_spec(record.get("white")),
+        "black": _side_spec(record.get("black")),
+        "history_san": list(record.get("history_san", [])),
+        "status": record.get("status", "finished"),
+        "result": record.get("result"),
+        "notices": [],
+        "bot_delay": float(record.get("bot_delay", 1.0)),
+        "last_move_at": time.time(),
+        "commentator_key": record.get("commentator_key"),
+        "last_comment": None,
+        "last_comment_seq": 0,
+        "move_seq": 0,
+        "_restored": True,
+    }
+    return g
 
 
 def _side_summary(spec):
@@ -686,7 +750,7 @@ def api_new_game():
         commentator_key = latest_commentator_key()
 
     g = {
-        "id": uuid.uuid4().hex[:8],
+        "id": _new_game_id(),
         "board": chess.Board(),
         "white": white,
         "black": black,
@@ -723,6 +787,13 @@ def api_games():
 @app.get("/api/game/<gid>")
 def api_get_game(gid):
     g = _games.get(gid)
+    if not g:
+        record = _load_game_record(gid)
+        if record:
+            g = _game_from_record(record)
+            if g:
+                _games[gid] = g
+                save_game(g)
     if not g:
         return jsonify({"error": "no such game"}), 404
     advance(g)
