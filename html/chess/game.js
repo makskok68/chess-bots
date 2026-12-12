@@ -362,9 +362,16 @@ function renderChat() {
   chatLog.scrollTop = chatLog.scrollHeight;
 }
 
+function updateChatTop() {
+  const rect = boardEl.getBoundingClientRect();
+  const top = Math.max(rect.bottom + 10, Math.round(window.innerHeight * 0.3));
+  chatSheet.style.setProperty('--chat-top', top + 'px');
+}
+
 function setChatOpen(open) {
   clearTimeout(chatCloseTimer);
   if (open) {
+    updateChatTop();
     chatSheet.classList.remove('is-closing');
     chatSheet.hidden = false;
     chatBadge.hidden = true;
@@ -379,6 +386,9 @@ function setChatOpen(open) {
 }
 
 chatBtn.addEventListener('click', () => setChatOpen(chatSheet.hidden));
+window.addEventListener('resize', () => {
+  if (!chatSheet.hidden) updateChatTop();
+});
 document.getElementById('chatClose').addEventListener('click', () => setChatOpen(false));
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !chatSheet.hidden) setChatOpen(false);

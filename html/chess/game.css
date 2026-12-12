@@ -223,7 +223,14 @@
 .chat-fab__badge[hidden] { display: none; }
 
 /* ===== Шторка комментариев: полоска -> панель ===== */
-.chat-sheet { position: fixed; inset: 0; z-index: 100; background: rgba(0,0,0,.25); }
+.chat-sheet {
+  position: fixed;
+  left: 0; right: 0;
+  top: var(--chat-top, 40vh);
+  bottom: 0;
+  z-index: 100;
+  background: rgba(0,0,0,.25);
+}
 .chat-sheet[hidden] { display: none; }
 .chat-sheet__bar {
   position: absolute;
