@@ -410,7 +410,7 @@ function showPromotionDialog() {
   document.body.appendChild(overlay);
 }
 
-/* ================== State / polling ================== */
+/* ================== State: SSE + запасной поллинг ================== */
 function applyState(s) {
   if (s.turn === 'white') s.turn = 'w';
   else if (s.turn === 'black') s.turn = 'b';
@@ -439,15 +439,27 @@ function applyState(s) {
     legalMoves = [];
   }
 
-  updateCommentator();
   draw();
+}
+
+let es = null;
+let slowTimer = null;
+
+function startSlowPoll() {
+  if (slowTimer) return;
+  slowTimer = setInterval(poll, 60000);
+}
+
+function stopSlowPoll() {
+  if (slowTimer) { clearInterval(slowTimer); slowTimer = null; }
 }
 
 async function poll() {
   try {
     const res = await fetch(`/api/game/${gameId}`);
     if (res.status === 404) {
-      clearInterval(pollTimer);
+      stopSlowPoll();
+      if (es) { es.close(); es = null; }
       chipEl.hidden = false;
       chipEl.textContent = 'Партия не найдена';
       chipEl.classList.add('is-over');
@@ -458,8 +470,26 @@ async function poll() {
   } catch (_) { /* сеть моргнула */ }
 }
 
+function startStream() {
+  if (es) es.close();
+  es = new EventSource(`/api/game/${gameId}/stream`);
+  es.onmessage = e => {
+    stopSlowPoll();
+    applyState(JSON.parse(e.data));
+  };
+  es.addEventListener('missing', () => {
+    stopSlowPoll();
+    es.close();
+    es = null;
+    chipEl.hidden = false;
+    chipEl.textContent = 'Партия не найдена';
+    chipEl.classList.add('is-over');
+  });
+  es.onerror = () => startSlowPoll();
+}
+
 /* ================== Init ================== */
 (async () => {
   await poll();
-  pollTimer = setInterval(poll, 600);
+  startStream();
 })();

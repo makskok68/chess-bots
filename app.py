@@ -13,7 +13,7 @@ from importlib.machinery import ExtensionFileLoader, SourceFileLoader
 from pathlib import Path
 
 import chess
-from flask import Flask, jsonify, request, send_from_directory
+from flask import Flask, Response, jsonify, request, send_from_directory, stream_with_context
 
 BASE = Path(__file__).resolve().parent
 HTML_DIR = BASE / "html"
@@ -809,6 +809,34 @@ def api_get_game(gid):
     return jsonify(state(g))
 
 
+@app.get("/api/game/<gid>/stream")
+def api_game_stream(gid):
+    def gen():
+        last = None
+        while True:
+            g = _games.get(gid)
+            if not g:
+                record = _load_game_record(gid)
+                if record:
+                    g = _game_from_record(record)
+                    if g:
+                        _games[gid] = g
+            if not g:
+                yield "event: missing\ndata: {}\n\n"
+                return
+            advance(g)
+            payload = json.dumps(state(g), ensure_ascii=False)
+            if payload != last:
+                last = payload
+                yield f"data: {payload}\n\n"
+            time.sleep(0.4)
+
+    resp = Response(stream_with_context(gen()), mimetype="text/event-stream")
+    resp.headers["Cache-Control"] = "no-cache"
+    resp.headers["X-Accel-Buffering"] = "no"
+    return resp
+
+
 @app.post("/api/game/<gid>/move")
 def api_move(gid):
     g = _games.get(gid)
@@ -833,4 +861,4 @@ def api_move(gid):
 if __name__ == "__main__":
     load_bots()
     load_commentators()
-    app.run(host="0.0.0.0", port=5001, debug=True, use_reloader=False)
+    app.run(host="0.0.0.0", port=5001, debug=True, use_reloader=False, threaded=True)
