@@ -124,7 +124,6 @@
 }
 .piece[data-side="w"] { color: #FFFFFF; text-shadow: 0 0 2px #000, 0 1px 1px #000, 0 0 6px rgba(0,0,0,.35); }
 .piece[data-side="b"] { color: #111111; text-shadow: 0 0 1px #FFF, 0 1px 2px rgba(0,0,0,.4); }
-.piece { filter: drop-shadow(0 2px 2px rgba(0,0,0,.25)); }
 
 .cell.is-selected::after {
   content: "";
