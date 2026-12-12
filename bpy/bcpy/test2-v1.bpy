@@ -1,7 +1,8 @@
 """Commentator test-v1.
 
 Говорит почти на каждый ход. Приоритет событий:
-  mate       — поставили мат
+  mate        — поставили мат
+  mate_missed — у ходившего был мат в 1, но он сыграл другое
   promotion  — превращение пешки
   castle     — рокировка
   die        — повесили фигуру
@@ -12,7 +13,9 @@
   taunt      — соперник в минусе по материалу
   quiet      — тихий ход
 
-Фразы — в rbc/*.json.
+Фразы — в rbc/*.json. Категории маппятся на пулы:
+  mate → mate_found, mate_missed → mate_missed_{h|b},
+  die → blunder_{h|b}, stupid → inaccuracy_{h|b}, praise → good.
 """
 
 import json
@@ -37,6 +40,7 @@ PIECE_NAMES_RU = {
 
 SKIP_CHANCE = {
     'mate': 0.0,
+    'mate_missed': 0.0,
     'promotion': 0.0,
     'castle': 0.1,
     'die': 0.05,
@@ -115,6 +119,31 @@ def _material_balance(board, color):
     return diff
 
 
+def _mate_in_one(board):
+    for m in board.legal_moves:
+        board.push(m)
+        mate = board.is_checkmate()
+        board.pop()
+        if mate:
+            return m
+    return None
+
+
+def _pool_for(cat, mover_is_human):
+    suffix = 'h' if mover_is_human else 'b'
+    if cat == 'mate':
+        return 'mate_found'
+    if cat == 'mate_missed':
+        return f'mate_missed_{suffix}'
+    if cat == 'die':
+        return f'blunder_{suffix}'
+    if cat == 'stupid':
+        return f'inaccuracy_{suffix}'
+    if cat == 'praise':
+        return 'good'
+    return cat
+
+
 def comment(fen_before, last_move_uci, history, context=None):
     context = context or {}
     try:
@@ -136,6 +165,9 @@ def comment(fen_before, last_move_uci, history, context=None):
 
     if after.is_checkmate():
         cat = 'mate'
+
+    elif _mate_in_one(board) is not None:
+        cat = 'mate_missed'
 
     elif is_promotion:
         cat = 'promotion'
@@ -189,7 +221,8 @@ def comment(fen_before, last_move_uci, history, context=None):
     if random.random() < skip:
         return None
 
-    phrases = _load_phrases().get(cat) or []
+    pool_key = _pool_for(cat, context.get('mover') == 'human')
+    phrases = _load_phrases().get(pool_key) or []
     if not phrases:
         return None
 

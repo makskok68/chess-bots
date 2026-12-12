@@ -120,6 +120,19 @@ def _material_balance(board, color):
     return diff
 
 
+def _pool_for(cat, mover_is_human):
+    suffix = 'h' if mover_is_human else 'b'
+    if cat == 'die':
+        return f'blunder_{suffix}'
+    if cat == 'stupid':
+        return f'inaccuracy_{suffix}'
+    if cat == 'praise':
+        return 'good'
+    if cat == 'neutral':
+        return 'quiet'
+    return cat
+
+
 def comment(fen_before, last_move_uci, history, context=None):
     context = context or {}
     try:
@@ -177,7 +190,8 @@ def comment(fen_before, last_move_uci, history, context=None):
     if random.random() < skip:
         return None
 
-    phrases = _load_phrases().get(cat) or []
+    pool_key = _pool_for(cat, context.get('mover') == 'human')
+    phrases = _load_phrases().get(pool_key) or []
     if not phrases:
         return None
 
