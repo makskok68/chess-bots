@@ -129,8 +129,12 @@ button { font: inherit; }
   background: transparent;
   transition: background .15s, box-shadow .15s;
 }
-.bar-btn:hover { background: var(--surface-variant); color: var(--on-surface); }
-.bar-btn.is-active { color: var(--primary); }
+.bar-btn:hover:not(.is-active) { background: var(--surface-variant); color: var(--on-surface); }
+.bar-btn.is-active {
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 16%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 30%, transparent);
+}
 .bar-btn.is-active::after {
   background: var(--primary);
   box-shadow: 0 1px 6px color-mix(in srgb, var(--primary) 60%, transparent);
