@@ -8,46 +8,77 @@
 </head>
 <body>
 <main class="menu">
-  <h1 class="menu__title">Шахматы</h1>
-  <p class="menu__subtitle">Настройки партии</p>
-
-  <!-- Тема -->
-  <section class="field">
-    <div class="field__label">Тема</div>
-    <div class="select" id="themeSelect" tabindex="0" role="combobox" aria-haspopup="listbox" aria-expanded="false">
-      <div class="select__value">
-        <span class="swatch" data-swatch></span>
-        <span data-label>Light Purple</span>
-      </div>
-      <svg class="select__chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg>
-      <ul class="select__menu" role="listbox" hidden>
-        <li role="option" data-value="light-purple"><span class="swatch" data-swatch="light-purple"></span>Light Purple</li>
-        <li role="option" data-value="dark-purple"><span class="swatch" data-swatch="dark-purple"></span>Dark Purple</li>
-        <li role="option" data-value="light-green"><span class="swatch" data-swatch="light-green"></span>Light Green</li>
-        <li role="option" data-value="dark-green"><span class="swatch" data-swatch="dark-green"></span>Dark Green</li>
-      </ul>
+  <header class="menu__header">
+    <div class="menu__heading">
+      <h1 class="menu__title">Шахматы</h1>
+      <p class="menu__subtitle">Настройки партии</p>
     </div>
-  </section>
+
+    <!-- Тема: иконка в правом верхнем углу, меню выезжает влево -->
+    <div class="theme">
+      <button type="button" class="icon-btn" id="themeBtn" aria-label="Выбор темы" aria-haspopup="menu" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 2l2.1 6.4L20.5 10l-6.4 2.1L12 18.5 9.9 12.1 3.5 10l6.4-1.6L12 2z"/>
+          <path d="M19 14l.9 2.4L22.3 17l-2.4.9L19 20.3l-.9-2.4-2.4-.9 2.4-.6L19 14z"/>
+        </svg>
+      </button>
+      <div class="theme-drawer" id="themeDrawer" role="menu" hidden>
+        <div class="theme-drawer__bar"></div>
+        <div class="theme-drawer__panel">
+          <button type="button" class="theme-drawer__item" role="menuitemradio" data-value="light-purple">
+            <span class="swatch" data-swatch="light-purple"></span>Light Purple
+          </button>
+          <button type="button" class="theme-drawer__item" role="menuitemradio" data-value="dark-purple">
+            <span class="swatch" data-swatch="dark-purple"></span>Dark Purple
+          </button>
+          <button type="button" class="theme-drawer__item" role="menuitemradio" data-value="light-green">
+            <span class="swatch" data-swatch="light-green"></span>Light Green
+          </button>
+          <button type="button" class="theme-drawer__item" role="menuitemradio" data-value="dark-green">
+            <span class="swatch" data-swatch="dark-green"></span>Dark Green
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
 
   <!-- Белые -->
   <section class="field">
     <div class="field__label">Белые</div>
+    <button type="button" class="page-toggle" data-page-toggle="white" hidden>Тестовые и резервные</button>
     <div class="select" data-side="white" tabindex="0" role="combobox" aria-haspopup="listbox" aria-expanded="false">
       <div class="select__value" data-label>Человек</div>
       <svg class="select__chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg>
-      <ul class="select__menu" role="listbox" hidden></ul>
+      <div class="select__menu" role="listbox" hidden>
+        <div class="select__pages" data-pages>
+          <ul class="select__page" data-page="main"></ul>
+          <ul class="select__page" data-page="extra"></ul>
+        </div>
+      </div>
     </div>
   </section>
 
   <!-- Чёрные -->
   <section class="field">
     <div class="field__label">Чёрные</div>
+    <button type="button" class="page-toggle" data-page-toggle="black" hidden>Тестовые и резервные</button>
     <div class="select" data-side="black" tabindex="0" role="combobox" aria-haspopup="listbox" aria-expanded="false">
       <div class="select__value" data-label>Человек</div>
       <svg class="select__chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg>
-      <ul class="select__menu" role="listbox" hidden></ul>
+      <div class="select__menu" role="listbox" hidden>
+        <div class="select__pages" data-pages>
+          <ul class="select__page" data-page="main"></ul>
+          <ul class="select__page" data-page="extra"></ul>
+        </div>
+      </div>
     </div>
   </section>
+
+  <!-- Галочка: показывать тестовых и резервных ботов -->
+  <label class="check">
+    <input type="checkbox" id="showTestBots">
+    <span>Показывать тестовых и резервных ботов</span>
+  </label>
 
   <!-- Задержка ботов -->
   <section class="field">
@@ -78,6 +109,7 @@
     </div>
   </section>
 
+  <p class="menu__error" id="startError" hidden></p>
   <button type="button" class="btn btn--filled menu__start" id="startBtn">Начать игру</button>
 </main>
 <script src="/index.js"></script>

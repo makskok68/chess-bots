@@ -21,6 +21,8 @@ BOTS_DIR = BASE / "bpy"
 BB_DIR = BOTS_DIR / "bb"
 BB_REGISTRY = BB_DIR / "bb.json"
 COMMENTATORS_DIR = BOTS_DIR / "bcpy"
+GAMES_DIR = BASE / "games"
+GAMES_DIR.mkdir(exist_ok=True)
 
 BOT_MAX_ATTEMPTS = 3
 BB_TEST_TIMEOUT = 150
@@ -517,6 +519,56 @@ def set_side(g, side):
 def finish(g, result):
     g["status"] = "finished"
     g["result"] = result
+    save_game(g)
+
+
+# ---------- сохранение партий ----------
+
+def _game_winner(result):
+    if result == "1-0":
+        return "white"
+    if result == "0-1":
+        return "black"
+    if result == "1/2-1/2":
+        return "draw"
+    return None
+
+
+def save_game(g):
+    record = {
+        "id": g["id"],
+        "status": g["status"],
+        "result": g["result"],
+        "white": g["white"],
+        "black": g["black"],
+        "ply": len(g["history_san"]),
+        "history_san": list(g["history_san"]),
+        "updated_at": time.time(),
+    }
+    path = GAMES_DIR / f"{g['id']}.json"
+    tmp = path.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp.replace(path)
+
+
+def _side_summary(spec):
+    if not isinstance(spec, dict):
+        return {"type": "human"}
+    if spec.get("type") == "bot":
+        bot = _bots.get(spec.get("bot"))
+        name = bot["name"] if bot else spec.get("bot")
+        return {"type": "bot", "bot": name}
+    return {"type": "human"}
+
+
+def game_summary(record):
+    return {
+        "winner": _game_winner(record.get("result")),
+        "white": _side_summary(record.get("white")),
+        "black": _side_summary(record.get("black")),
+        "ply": record.get("ply", 0),
+        "status": record.get("status"),
+    }
 
 
 def apply_move(g, move):
@@ -650,8 +702,22 @@ def api_new_game():
         "move_seq": 0,
     }
     _games[g["id"]] = g
+    save_game(g)
     advance(g)
     return jsonify(state(g))
+
+
+@app.get("/api/games")
+def api_games():
+    games = {}
+    for path in sorted(GAMES_DIR.glob("*.json")):
+        try:
+            record = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        gid = record.get("id") or path.stem
+        games[gid] = game_summary(record)
+    return jsonify(games)
 
 
 @app.get("/api/game/<gid>")

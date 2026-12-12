@@ -1,37 +1,4 @@
-/* ================== Тема ================== */
-const THEME_KEY = 'chess.theme';
-const THEMES = {
-  'light-purple': 'Light Purple',
-  'dark-purple':  'Dark Purple',
-  'light-green':  'Light Green',
-  'dark-green':   'Dark Green',
-};
-
-const themeSelect      = document.getElementById('themeSelect');
-const themeValueLabel  = themeSelect.querySelector('[data-label]');
-const themeValueSwatch = themeSelect.querySelector('.select__value .swatch');
-const themeMenu        = themeSelect.querySelector('.select__menu');
-
-function applyTheme(name) {
-  if (!THEMES[name]) name = 'light-purple';
-  document.documentElement.dataset.theme = name;
-  localStorage.setItem(THEME_KEY, name);
-  themeValueSwatch.dataset.swatch = name;
-  themeValueLabel.textContent = THEMES[name];
-  themeMenu.querySelectorAll('li').forEach(li => {
-    li.setAttribute('aria-selected', li.dataset.value === name ? 'true' : 'false');
-  });
-}
-
-themeMenu.querySelectorAll('li').forEach(li => {
-  li.addEventListener('click', e => {
-    e.stopPropagation();
-    applyTheme(li.dataset.value);
-    closeDropdown(themeSelect);
-  });
-});
-
-/* ================== Дропдауны ================== */
+/* ================== Утилиты дропдаунов ================== */
 function openDropdown(el) {
   el.setAttribute('aria-expanded', 'true');
   el.querySelector('.select__menu').hidden = false;
@@ -42,22 +9,64 @@ function closeDropdown(el) {
 }
 function closeAllDropdowns() {
   document.querySelectorAll('.select[aria-expanded="true"]').forEach(closeDropdown);
+  closeThemeDrawer();
 }
-function toggleDropdown(el) {
-  const open = el.getAttribute('aria-expanded') === 'true';
-  closeAllDropdowns();
-  if (!open) openDropdown(el);
-}
+document.addEventListener('click', closeAllDropdowns);
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeAllDropdowns();
+});
 
 document.querySelectorAll('.select').forEach(el => {
   el.addEventListener('click', e => {
     e.stopPropagation();
-    toggleDropdown(el);
+    const open = el.getAttribute('aria-expanded') === 'true';
+    closeAllDropdowns();
+    if (!open) openDropdown(el);
   });
 });
-document.addEventListener('click', closeAllDropdowns);
-document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') closeAllDropdowns();
+
+/* ================== Тема (иконка + выезжающее меню) ================== */
+const THEME_KEY = 'chess.theme';
+const THEMES = {
+  'light-purple': 'Light Purple',
+  'dark-purple':  'Dark Purple',
+  'light-green':  'Light Green',
+  'dark-green':   'Dark Green',
+};
+const themeBtn    = document.getElementById('themeBtn');
+const themeDrawer = document.getElementById('themeDrawer');
+
+function applyTheme(name) {
+  if (!THEMES[name]) name = 'light-purple';
+  document.documentElement.dataset.theme = name;
+  localStorage.setItem(THEME_KEY, name);
+  themeDrawer.querySelectorAll('.theme-drawer__item').forEach(item => {
+    item.classList.toggle('is-active', item.dataset.value === name);
+  });
+}
+
+function closeThemeDrawer() {
+  themeDrawer.hidden = true;
+  themeBtn.setAttribute('aria-expanded', 'false');
+}
+
+themeBtn.addEventListener('click', e => {
+  e.stopPropagation();
+  const willOpen = themeDrawer.hidden;
+  closeAllDropdowns();
+  if (willOpen) {
+    themeDrawer.hidden = false;
+    themeBtn.setAttribute('aria-expanded', 'true');
+    applyTheme(document.documentElement.dataset.theme);
+  }
+});
+
+themeDrawer.querySelectorAll('.theme-drawer__item').forEach(item => {
+  item.addEventListener('click', e => {
+    e.stopPropagation();
+    applyTheme(item.dataset.value);
+    closeThemeDrawer();
+  });
 });
 
 /* ================== Боты ================== */
@@ -66,7 +75,16 @@ const sideSelects = {
   black: document.querySelector('.select[data-side="black"]'),
 };
 const sideChosen = { white: 'human', black: 'human' };
+const sidePage = { white: 'main', black: 'main' };
 let bots = [];
+
+const SHOW_TEST_KEY = 'chess.showTestBots';
+const showTestBox = document.getElementById('showTestBots');
+let showTestBots = localStorage.getItem(SHOW_TEST_KEY) === '1';
+
+function isGuestBot(key) {
+  return /^test|^reserve/.test(key);
+}
 
 function setSideLabel(side, value) {
   const label = sideSelects[side].querySelector('[data-label]');
@@ -75,42 +93,140 @@ function setSideLabel(side, value) {
   label.textContent = b ? `${b.name} (${b.level})` : 'Человек';
 }
 
-function renderSideMenu(side) {
-  const menu = sideSelects[side].querySelector('.select__menu');
-  menu.innerHTML = '';
+function pageOf(value) {
+  return value === 'human' || !isGuestBot(value) ? 'main' : 'extra';
+}
 
-  const human = document.createElement('li');
-  human.role = 'option';
-  human.dataset.value = 'human';
-  human.textContent = 'Человек';
-  if (sideChosen[side] === 'human') human.setAttribute('aria-selected', 'true');
-  human.addEventListener('click', e => {
+function makeBotItem(value, text, side) {
+  const li = document.createElement('li');
+  li.role = 'option';
+  li.dataset.value = value;
+  li.textContent = text;
+  if (sideChosen[side] === value) li.setAttribute('aria-selected', 'true');
+  li.addEventListener('click', e => {
     e.stopPropagation();
-    chooseSide(side, 'human');
+    if (dragMoved) return;
+    chooseSide(side, value);
     closeDropdown(sideSelects[side]);
   });
-  menu.appendChild(human);
+  return li;
+}
 
+function renderSideMenu(side) {
+  const pages = sideSelects[side].querySelector('[data-pages]');
+  const mainUl = pages.querySelector('[data-page="main"]');
+  const extraUl = pages.querySelector('[data-page="extra"]');
+  mainUl.innerHTML = '';
+  extraUl.innerHTML = '';
+
+  mainUl.appendChild(makeBotItem('human', 'Человек', side));
   for (const b of bots) {
-    const li = document.createElement('li');
-    li.role = 'option';
-    li.dataset.value = b.key;
-    li.textContent = `${b.name} (${b.level})`;
-    if (sideChosen[side] === b.key) li.setAttribute('aria-selected', 'true');
-    li.addEventListener('click', e => {
-      e.stopPropagation();
-      chooseSide(side, b.key);
-      closeDropdown(sideSelects[side]);
-    });
-    menu.appendChild(li);
+    if (isGuestBot(b.key)) continue;
+    mainUl.appendChild(makeBotItem(b.key, `${b.name} (${b.level})`, side));
   }
+  for (const b of bots) {
+    if (!isGuestBot(b.key)) continue;
+    const li = makeBotItem(b.key, `${b.name} (${b.level})`, side);
+    li.classList.add('is-guest');
+    extraUl.appendChild(li);
+  }
+  if (!extraUl.children.length) {
+    const li = document.createElement('li');
+    li.textContent = 'Тестовых ботов нет';
+    li.style.cursor = 'default';
+    extraUl.appendChild(li);
+  }
+  setPage(side, sidePage[side], false);
+}
+
+function setPage(side, page, animate = true) {
+  sidePage[side] = page;
+  const pages = sideSelects[side].querySelector('[data-pages]');
+  pages.style.transform = page === 'extra' ? 'translateX(-50%)' : 'translateX(0)';
+  if (!animate) {
+    pages.classList.add('is-dragging');
+    void pages.offsetWidth;
+    pages.classList.remove('is-dragging');
+  }
+  const btn = document.querySelector(`.page-toggle[data-page-toggle="${side}"]`);
+  if (btn) btn.classList.toggle('is-active', page === 'extra');
 }
 
 function chooseSide(side, value) {
+  if (value !== 'human' && isGuestBot(value) && !showTestBots) return;
   sideChosen[side] = value;
+  setPage(side, pageOf(value));
   setSideLabel(side, value);
   renderSideMenu(side);
 }
+
+/* свайп между страницами */
+let dragMoved = false;
+document.querySelectorAll('.select[data-side]').forEach(el => {
+  const side = el.dataset.side;
+  const pages = el.querySelector('[data-pages]');
+  let startX = null, curDx = 0;
+
+  pages.addEventListener('pointerdown', e => {
+    if (el.getAttribute('aria-expanded') !== 'true') return;
+    startX = e.clientX;
+    curDx = 0;
+    dragMoved = false;
+    pages.classList.add('is-dragging');
+  });
+  pages.addEventListener('pointermove', e => {
+    if (startX === null) return;
+    curDx = e.clientX - startX;
+    if (Math.abs(curDx) > 8) dragMoved = true;
+    const base = sidePage[side] === 'extra' ? -50 : 0;
+    pages.style.transform = `translateX(calc(${base}% + ${curDx}px))`;
+  });
+  const endDrag = () => {
+    if (startX === null) return;
+    pages.classList.remove('is-dragging');
+    if (curDx < -40 && sidePage[side] === 'main' && showTestBots) setPage(side, 'extra');
+    else if (curDx > 40 && sidePage[side] === 'extra') setPage(side, 'main');
+    else setPage(side, sidePage[side]);
+    startX = null;
+    curDx = 0;
+    setTimeout(() => { dragMoved = false; }, 0);
+  };
+  pages.addEventListener('pointerup', endDrag);
+  pages.addEventListener('pointercancel', endDrag);
+  pages.addEventListener('pointerleave', endDrag);
+});
+
+/* кнопка над меню */
+document.querySelectorAll('.page-toggle').forEach(btn => {
+  btn.addEventListener('click', e => {
+    e.stopPropagation();
+    const side = btn.dataset.pageToggle;
+    setPage(side, sidePage[side] === 'extra' ? 'main' : 'extra');
+  });
+});
+
+/* галочка */
+function applyShowTestBots() {
+  document.querySelectorAll('.page-toggle').forEach(btn => {
+    btn.hidden = !showTestBots;
+  });
+  if (!showTestBots) {
+    for (const side of ['white', 'black']) {
+      if (sideChosen[side] !== 'human' && isGuestBot(sideChosen[side])) {
+        sideChosen[side] = 'human';
+        setSideLabel(side, 'human');
+      }
+      setPage(side, 'main', false);
+      renderSideMenu(side);
+    }
+  }
+  localStorage.setItem(SHOW_TEST_KEY, showTestBots ? '1' : '0');
+}
+
+showTestBox.addEventListener('change', () => {
+  showTestBots = showTestBox.checked;
+  applyShowTestBots();
+});
 
 async function loadBots() {
   try {
@@ -168,54 +284,28 @@ function setCommLabel(value) {
 }
 
 function renderCommMenu() {
-  // оставляем первые два (latest, none), пересобираем середину
+  const items = [
+    { value: 'latest', text: 'Последний' },
+    ...commentators.map(c => ({ value: c.key, text: `${c.name}${c.rating ? ` · ${c.rating}` : ''}` })),
+    { value: 'none', text: 'Без комментатора' },
+  ];
   commMenu.innerHTML = '';
-
-  const latest = document.createElement('li');
-  latest.role = 'option';
-  latest.dataset.value = 'latest';
-  latest.textContent = 'Последний';
-  if (commChosen === 'latest') latest.setAttribute('aria-selected', 'true');
-  latest.addEventListener('click', e => {
-    e.stopPropagation();
-    chooseComm('latest');
-    closeDropdown(commSelect);
-  });
-  commMenu.appendChild(latest);
-
-  for (const c of commentators) {
+  for (const it of items) {
     const li = document.createElement('li');
     li.role = 'option';
-    li.dataset.value = c.key;
-    const rating = c.rating ? ` · ${c.rating}` : '';
-    li.textContent = `${c.name}${rating}`;
-    if (commChosen === c.key) li.setAttribute('aria-selected', 'true');
+    li.dataset.value = it.value;
+    li.textContent = it.text;
+    if (commChosen === it.value) li.setAttribute('aria-selected', 'true');
     li.addEventListener('click', e => {
       e.stopPropagation();
-      chooseComm(c.key);
+      commChosen = it.value;
+      localStorage.setItem(COMM_KEY, commChosen);
+      setCommLabel(commChosen);
+      renderCommMenu();
       closeDropdown(commSelect);
     });
     commMenu.appendChild(li);
   }
-
-  const none = document.createElement('li');
-  none.role = 'option';
-  none.dataset.value = 'none';
-  none.textContent = 'Без комментатора';
-  if (commChosen === 'none') none.setAttribute('aria-selected', 'true');
-  none.addEventListener('click', e => {
-    e.stopPropagation();
-    chooseComm('none');
-    closeDropdown(commSelect);
-  });
-  commMenu.appendChild(none);
-}
-
-function chooseComm(value) {
-  commChosen = value;
-  localStorage.setItem(COMM_KEY, value);
-  setCommLabel(value);
-  renderCommMenu();
 }
 
 async function loadCommentators() {
@@ -226,7 +316,6 @@ async function loadCommentators() {
     console.error('commentators:', e);
     commentators = [];
   }
-  // если сохранённый выбор больше не существует — сбрасываем на latest
   if (commChosen !== 'latest' && commChosen !== 'none'
       && !commentators.find(c => c.key === commChosen)) {
     commChosen = 'latest';
@@ -237,6 +326,7 @@ async function loadCommentators() {
 
 /* ================== Старт ================== */
 const startBtn = document.getElementById('startBtn');
+const startError = document.getElementById('startError');
 
 function sideSpec(value) {
   return value === 'human'
@@ -253,6 +343,7 @@ startBtn.addEventListener('click', async () => {
   };
 
   startBtn.disabled = true;
+  startError.hidden = true;
   try {
     const res = await fetch('/api/game', {
       method: 'POST',
@@ -266,7 +357,8 @@ startBtn.addEventListener('click', async () => {
     const g = await res.json();
     location.href = `/chess/game.html?id=${encodeURIComponent(g.id)}`;
   } catch (e) {
-    alert('Не удалось создать партию: ' + e.message);
+    startError.textContent = 'Не удалось создать партию: ' + e.message;
+    startError.hidden = false;
     startBtn.disabled = false;
   }
 });
@@ -275,6 +367,7 @@ startBtn.addEventListener('click', async () => {
 (async () => {
   applyTheme(localStorage.getItem(THEME_KEY) || 'light-purple');
   applyDelay(botDelay);
-  await loadBots();
-  await loadCommentators();
+  showTestBox.checked = showTestBots;
+  applyShowTestBots();
+  await Promise.all([loadBots(), loadCommentators()]);
 })();
