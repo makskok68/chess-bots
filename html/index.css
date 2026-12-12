@@ -94,21 +94,60 @@ button { font: inherit; }
   letter-spacing: .04em;
 }
 
-/* ===== галочка тестовых ботов ===== */
-.check {
+/* ===== переключатель Белые | Чёрные ===== */
+.segments {
   display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 4px 2px;
+  border: 1.5px solid var(--outline);
+  border-radius: var(--radius-l);
+  overflow: hidden;
+}
+.segments__btn {
+  position: relative;
+  flex: 1 1 0;
+  padding: 12px 10px 14px;
+  border: 0;
+  background: transparent;
+  color: var(--on-surface);
   cursor: pointer;
-  color: var(--on-surface-variant);
+  transition: background .15s, color .15s;
+}
+.segments__btn + .segments__btn { border-left: 1.5px solid var(--outline); }
+.segments__btn::after {
+  content: "";
+  position: absolute;
+  left: 22%; right: 22%; bottom: 0;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: transparent;
+  transition: background .15s, box-shadow .15s;
+}
+.segments__btn:hover { background: var(--surface-variant); }
+.segments__btn.is-active { background: var(--secondary-container); font-weight: 500; }
+.segments__btn.is-active::after {
+  background: var(--primary);
+  box-shadow: 0 1px 6px color-mix(in srgb, var(--primary) 60%, transparent);
+}
+
+/* ===== плашка тестовых ботов ===== */
+.chip {
+  align-self: flex-start;
+  border: 0;
+  border-radius: var(--radius-m);
+  padding: 10px 16px;
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+  font-size: .9rem;
+  cursor: pointer;
   user-select: none;
+  transition: background .15s, color .15s, box-shadow .15s, filter .15s;
 }
-.check input {
-  width: 20px; height: 20px;
-  accent-color: var(--primary);
-  cursor: pointer;
+.chip:hover { filter: brightness(1.04); }
+.chip.is-on {
+  background: var(--primary);
+  color: var(--on-primary);
+  box-shadow: var(--elev-1);
 }
+.chip.is-on:hover { filter: brightness(1.06); }
 
 /* ===== иконка темы ===== */
 .icon-btn {
@@ -155,6 +194,10 @@ button { font: inherit; }
   animation: theme-panel .22s ease-out .14s both;
 }
 @keyframes theme-panel { from { transform: scaleY(0); opacity: 0; } to { transform: scaleY(1); opacity: 1; } }
+.theme-drawer.is-closing .theme-drawer__bar { animation: theme-bar-out .15s ease-in both; }
+.theme-drawer.is-closing .theme-drawer__panel { animation: theme-panel-out .16s ease-in both; pointer-events: none; }
+@keyframes theme-bar-out { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+@keyframes theme-panel-out { from { transform: scaleY(1); opacity: 1; } to { transform: scaleY(0); opacity: 0; } }
 .theme-drawer__item {
   display: flex;
   align-items: center;
@@ -174,35 +217,7 @@ button { font: inherit; }
   color: var(--on-secondary-container);
 }
 
-/* ===== кнопка страницы тестовых ботов ===== */
-.page-toggle {
-  align-self: flex-start;
-  position: relative;
-  padding: 8px 14px 10px;
-  border: 0;
-  border-radius: var(--radius-s) var(--radius-s) 0 0;
-  background: transparent;
-  color: var(--on-surface-variant);
-  cursor: pointer;
-  font-size: .88rem;
-  transition: color .15s, background .15s;
-}
-.page-toggle::after {
-  content: "";
-  position: absolute;
-  left: 10px; right: 10px; bottom: 0;
-  height: 3px;
-  border-radius: 3px;
-  background: transparent;
-  transition: background .15s, box-shadow .15s;
-}
-.page-toggle:hover { background: var(--surface-variant); color: var(--on-surface); }
-.page-toggle.is-active { color: var(--primary); }
-.page-toggle.is-active::after {
-  background: var(--primary);
-  box-shadow: 0 1px 6px color-mix(in srgb, var(--primary) 60%, transparent);
-}
-.page-toggle[hidden] { display: none; }
+/* ===== кнопка страницы тестовых ботов (удалена) ===== */
 
 /* ===== .select ===== */
 .select {
@@ -245,6 +260,20 @@ button { font: inherit; }
   box-shadow: var(--elev-2);
   z-index: 20;
   overflow: hidden;
+  transform-origin: top;
+  animation: menu-in .18s ease-out both;
+}
+.select__menu.is-closing {
+  animation: menu-out .15s ease-in both;
+  pointer-events: none;
+}
+@keyframes menu-in {
+  from { opacity: 0; transform: scaleY(.85) translateY(-4px); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes menu-out {
+  from { opacity: 1; transform: none; }
+  to   { opacity: 0; transform: scaleY(.85) translateY(-4px); }
 }
 .select__menu[hidden] { display: none; }
 .select__menu > .select__pages { padding: 0; }

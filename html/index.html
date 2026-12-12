@@ -42,11 +42,13 @@
     </div>
   </header>
 
-  <!-- Белые -->
+  <!-- Кто кем играет: переключатель стороны + одно меню выбора -->
   <section class="field">
-    <div class="field__label">Белые</div>
-    <button type="button" class="page-toggle" data-page-toggle="white" hidden>Тестовые и резервные</button>
-    <div class="select" data-side="white" tabindex="0" role="combobox" aria-haspopup="listbox" aria-expanded="false">
+    <div class="segments" id="sideSwitch" role="tablist" aria-label="Сторона">
+      <button type="button" class="segments__btn is-active" data-side-tab="white" role="tab" aria-selected="true">Белые</button>
+      <button type="button" class="segments__btn" data-side-tab="black" role="tab" aria-selected="false">Чёрные</button>
+    </div>
+    <div class="select" id="sideSelect" tabindex="0" role="combobox" aria-haspopup="listbox" aria-expanded="false">
       <div class="select__value" data-label>Человек</div>
       <svg class="select__chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg>
       <div class="select__menu" role="listbox" hidden>
@@ -56,29 +58,8 @@
         </div>
       </div>
     </div>
+    <button type="button" class="chip" id="showTestBots" aria-pressed="false">Показывать тестовых и резервных ботов</button>
   </section>
-
-  <!-- Чёрные -->
-  <section class="field">
-    <div class="field__label">Чёрные</div>
-    <button type="button" class="page-toggle" data-page-toggle="black" hidden>Тестовые и резервные</button>
-    <div class="select" data-side="black" tabindex="0" role="combobox" aria-haspopup="listbox" aria-expanded="false">
-      <div class="select__value" data-label>Человек</div>
-      <svg class="select__chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg>
-      <div class="select__menu" role="listbox" hidden>
-        <div class="select__pages" data-pages>
-          <ul class="select__page" data-page="main"></ul>
-          <ul class="select__page" data-page="extra"></ul>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- Галочка: показывать тестовых и резервных ботов -->
-  <label class="check">
-    <input type="checkbox" id="showTestBots">
-    <span>Показывать тестовых и резервных ботов</span>
-  </label>
 
   <!-- Задержка ботов -->
   <section class="field">

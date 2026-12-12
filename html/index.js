@@ -1,11 +1,26 @@
 /* ================== Утилиты дропдаунов ================== */
+const CLOSE_MS = 160;
+const closeTimers = new WeakMap();
+
 function openDropdown(el) {
+  const menu = el.querySelector('.select__menu');
+  const t = closeTimers.get(el);
+  if (t) { clearTimeout(t); closeTimers.delete(el); }
+  menu.classList.remove('is-closing');
+  menu.hidden = false;
   el.setAttribute('aria-expanded', 'true');
-  el.querySelector('.select__menu').hidden = false;
 }
 function closeDropdown(el) {
+  const menu = el.querySelector('.select__menu');
+  if (menu.hidden) return;
   el.setAttribute('aria-expanded', 'false');
-  el.querySelector('.select__menu').hidden = true;
+  menu.classList.add('is-closing');
+  const t = setTimeout(() => {
+    menu.classList.remove('is-closing');
+    menu.hidden = true;
+    closeTimers.delete(el);
+  }, CLOSE_MS);
+  closeTimers.set(el, t);
 }
 function closeAllDropdowns() {
   document.querySelectorAll('.select[aria-expanded="true"]').forEach(closeDropdown);
@@ -35,6 +50,7 @@ const THEMES = {
 };
 const themeBtn    = document.getElementById('themeBtn');
 const themeDrawer = document.getElementById('themeDrawer');
+let themeCloseTimer = null;
 
 function applyTheme(name) {
   if (!THEMES[name]) name = 'light-purple';
@@ -46,8 +62,14 @@ function applyTheme(name) {
 }
 
 function closeThemeDrawer() {
-  themeDrawer.hidden = true;
+  if (themeDrawer.hidden) return;
   themeBtn.setAttribute('aria-expanded', 'false');
+  themeDrawer.classList.add('is-closing');
+  clearTimeout(themeCloseTimer);
+  themeCloseTimer = setTimeout(() => {
+    themeDrawer.classList.remove('is-closing');
+    themeDrawer.hidden = true;
+  }, 180);
 }
 
 themeBtn.addEventListener('click', e => {
@@ -55,6 +77,8 @@ themeBtn.addEventListener('click', e => {
   const willOpen = themeDrawer.hidden;
   closeAllDropdowns();
   if (willOpen) {
+    clearTimeout(themeCloseTimer);
+    themeDrawer.classList.remove('is-closing');
     themeDrawer.hidden = false;
     themeBtn.setAttribute('aria-expanded', 'true');
     applyTheme(document.documentElement.dataset.theme);
@@ -70,16 +94,13 @@ themeDrawer.querySelectorAll('.theme-drawer__item').forEach(item => {
 });
 
 /* ================== Боты ================== */
-const sideSelects = {
-  white: document.querySelector('.select[data-side="white"]'),
-  black: document.querySelector('.select[data-side="black"]'),
-};
+const sideSelectEl = document.getElementById('sideSelect');
 const sideChosen = { white: 'human', black: 'human' };
-const sidePage = { white: 'main', black: 'main' };
+let activeSide = 'white';
 let bots = [];
 
 const SHOW_TEST_KEY = 'chess.showTestBots';
-const showTestBox = document.getElementById('showTestBots');
+const showTestChip = document.getElementById('showTestBots');
 let showTestBots = localStorage.getItem(SHOW_TEST_KEY) === '1';
 
 function isGuestBot(key) {
@@ -87,7 +108,8 @@ function isGuestBot(key) {
 }
 
 function setSideLabel(side, value) {
-  const label = sideSelects[side].querySelector('[data-label]');
+  if (side !== activeSide) return;
+  const label = sideSelectEl.querySelector('[data-label]');
   if (value === 'human') { label.textContent = 'Человек'; return; }
   const b = bots.find(x => x.key === value);
   label.textContent = b ? `${b.name} (${b.level})` : 'Человек';
@@ -107,13 +129,13 @@ function makeBotItem(value, text, side) {
     e.stopPropagation();
     if (dragMoved) return;
     chooseSide(side, value);
-    closeDropdown(sideSelects[side]);
+    closeDropdown(sideSelectEl);
   });
   return li;
 }
 
 function renderSideMenu(side) {
-  const pages = sideSelects[side].querySelector('[data-pages]');
+  const pages = sideSelectEl.querySelector('[data-pages]');
   const mainUl = pages.querySelector('[data-page="main"]');
   const extraUl = pages.querySelector('[data-page="extra"]');
   mainUl.innerHTML = '';
@@ -136,20 +158,17 @@ function renderSideMenu(side) {
     li.style.cursor = 'default';
     extraUl.appendChild(li);
   }
-  setPage(side, sidePage[side], false);
+  setPage(side, pageOf(sideChosen[side]), false);
 }
 
 function setPage(side, page, animate = true) {
-  sidePage[side] = page;
-  const pages = sideSelects[side].querySelector('[data-pages]');
+  const pages = sideSelectEl.querySelector('[data-pages]');
   pages.style.transform = page === 'extra' ? 'translateX(-50%)' : 'translateX(0)';
   if (!animate) {
     pages.classList.add('is-dragging');
     void pages.offsetWidth;
     pages.classList.remove('is-dragging');
   }
-  const btn = document.querySelector(`.page-toggle[data-page-toggle="${side}"]`);
-  if (btn) btn.classList.toggle('is-active', page === 'extra');
 }
 
 function chooseSide(side, value) {
@@ -162,31 +181,34 @@ function chooseSide(side, value) {
 
 /* свайп между страницами */
 let dragMoved = false;
-document.querySelectorAll('.select[data-side]').forEach(el => {
-  const side = el.dataset.side;
-  const pages = el.querySelector('[data-pages]');
-  let startX = null, curDx = 0;
+{
+  const pages = sideSelectEl.querySelector('[data-pages]');
+  let curSide = 'white', startX = null, curDx = 0, pressed = false;
 
-  pages.addEventListener('pointerdown', e => {
-    if (el.getAttribute('aria-expanded') !== 'true') return;
-    startX = e.clientX;
+  pages.addEventListener('pointerdown', () => {
+    if (sideSelectEl.getAttribute('aria-expanded') !== 'true') return;
+    curSide = activeSide;
+    startX = null;
     curDx = 0;
-    dragMoved = false;
+    pressed = true;
     pages.classList.add('is-dragging');
   });
   pages.addEventListener('pointermove', e => {
-    if (startX === null) return;
+    if (!pressed) return;
+    if (startX === null) { startX = e.clientX; return; }
     curDx = e.clientX - startX;
     if (Math.abs(curDx) > 8) dragMoved = true;
-    const base = sidePage[side] === 'extra' ? -50 : 0;
+    const base = sidePage() === 'extra' ? -50 : 0;
     pages.style.transform = `translateX(calc(${base}% + ${curDx}px))`;
   });
   const endDrag = () => {
-    if (startX === null) return;
+    if (!pressed) { pages.classList.remove('is-dragging'); return; }
+    pressed = false;
     pages.classList.remove('is-dragging');
-    if (curDx < -40 && sidePage[side] === 'main' && showTestBots) setPage(side, 'extra');
-    else if (curDx > 40 && sidePage[side] === 'extra') setPage(side, 'main');
-    else setPage(side, sidePage[side]);
+    const page = sidePage();
+    if (curDx < -40 && page === 'main' && showTestBots) setPage(curSide, 'extra');
+    else if (curDx > 40 && page === 'extra') setPage(curSide, 'main');
+    else setPage(curSide, page);
     startX = null;
     curDx = 0;
     setTimeout(() => { dragMoved = false; }, 0);
@@ -194,37 +216,47 @@ document.querySelectorAll('.select[data-side]').forEach(el => {
   pages.addEventListener('pointerup', endDrag);
   pages.addEventListener('pointercancel', endDrag);
   pages.addEventListener('pointerleave', endDrag);
-});
+}
 
-/* кнопка над меню */
-document.querySelectorAll('.page-toggle').forEach(btn => {
+function sidePage() {
+  return pageOf(sideChosen[activeSide]);
+}
+
+/* переключатель Белые | Чёрные */
+document.querySelectorAll('[data-side-tab]').forEach(btn => {
   btn.addEventListener('click', e => {
     e.stopPropagation();
-    const side = btn.dataset.pageToggle;
-    setPage(side, sidePage[side] === 'extra' ? 'main' : 'extra');
+    if (btn.dataset.sideTab === activeSide) return;
+    activeSide = btn.dataset.sideTab;
+    document.querySelectorAll('[data-side-tab]').forEach(b => {
+      const on = b.dataset.sideTab === activeSide;
+      b.classList.toggle('is-active', on);
+      b.setAttribute('aria-selected', String(on));
+    });
+    renderSideMenu(activeSide);
+    setSideLabel(activeSide, sideChosen[activeSide]);
   });
 });
 
-/* галочка */
+/* плашка-переключатель тестовых ботов */
 function applyShowTestBots() {
-  document.querySelectorAll('.page-toggle').forEach(btn => {
-    btn.hidden = !showTestBots;
-  });
+  showTestChip.classList.toggle('is-on', showTestBots);
+  showTestChip.setAttribute('aria-pressed', String(showTestBots));
   if (!showTestBots) {
     for (const side of ['white', 'black']) {
       if (sideChosen[side] !== 'human' && isGuestBot(sideChosen[side])) {
         sideChosen[side] = 'human';
-        setSideLabel(side, 'human');
       }
-      setPage(side, 'main', false);
-      renderSideMenu(side);
     }
+    renderSideMenu(activeSide);
+    setSideLabel(activeSide, sideChosen[activeSide]);
   }
   localStorage.setItem(SHOW_TEST_KEY, showTestBots ? '1' : '0');
 }
 
-showTestBox.addEventListener('change', () => {
-  showTestBots = showTestBox.checked;
+showTestChip.addEventListener('click', e => {
+  e.stopPropagation();
+  showTestBots = !showTestBots;
   applyShowTestBots();
 });
 
@@ -236,10 +268,8 @@ async function loadBots() {
     console.error('bots:', e);
     bots = [];
   }
-  renderSideMenu('white');
-  renderSideMenu('black');
-  setSideLabel('white', sideChosen.white);
-  setSideLabel('black', sideChosen.black);
+  renderSideMenu(activeSide);
+  setSideLabel(activeSide, sideChosen[activeSide]);
 }
 
 /* ================== Задержка ================== */
@@ -367,7 +397,6 @@ startBtn.addEventListener('click', async () => {
 (async () => {
   applyTheme(localStorage.getItem(THEME_KEY) || 'light-purple');
   applyDelay(botDelay);
-  showTestBox.checked = showTestBots;
   applyShowTestBots();
   await Promise.all([loadBots(), loadCommentators()]);
 })();
