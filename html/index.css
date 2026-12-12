@@ -154,7 +154,7 @@ button { font: inherit; }
 }
 .chip:hover { filter: brightness(1.04); }
 .chip:active { transform: scale(.95); }
-.chip.is-on { border-radius: 999px; box-shadow: var(--elev-1); animation: chip-pop .25s ease; }
+.chip.is-on { border-radius: 20px; box-shadow: var(--elev-1); animation: chip-pop .25s ease; }
 @keyframes chip-pop {
   0% { transform: scale(.94); }
   60% { transform: scale(1.03); }
