@@ -149,7 +149,7 @@ button { font: inherit; }
   color: var(--on-surface-variant);
   cursor: pointer;
   font-size: .88rem;
-  transition: color .15s, background .15s;
+  transition: color .15s, background .15s, transform .12s ease;
 }
 .bar-btn::after {
   content: "";
@@ -161,10 +161,12 @@ button { font: inherit; }
   transition: background .15s, box-shadow .15s;
 }
 .bar-btn:hover:not(.is-active) { background: var(--surface-variant); color: var(--on-surface); }
+.bar-btn:active { transform: scale(.95); }
 .bar-btn.is-active {
   color: var(--primary);
   background: color-mix(in srgb, var(--primary) 16%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 30%, transparent);
+  animation: chip-pop .25s ease;
 }
 .bar-btn.is-active::after {
   background: var(--primary);
@@ -214,8 +216,9 @@ button { font: inherit; }
   color: var(--on-surface-variant);
   cursor: pointer;
   box-shadow: var(--elev-1);
-  transition: background .15s, color .15s, box-shadow .15s;
+  transition: background .15s, color .15s, box-shadow .15s, transform .12s ease;
 }
+.icon-btn:active { transform: scale(.95); }
 .icon-btn:hover { background: var(--secondary-container); color: var(--on-secondary-container); }
 .icon-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .icon-btn svg { width: 22px; height: 22px; fill: currentColor; }
@@ -267,6 +270,8 @@ button { font: inherit; }
   text-align: left;
 }
 .theme-drawer__item:hover { background: var(--surface-variant); }
+.theme-drawer__item:active { background: color-mix(in srgb, var(--on-surface) 10%, var(--surface-variant)); }
+.theme-drawer__item.is-active { animation: chip-pop .25s ease; }
 .theme-drawer__item.is-active {
   background: var(--secondary-container);
   color: var(--on-secondary-container);
@@ -285,13 +290,14 @@ button { font: inherit; }
   cursor: pointer;
   user-select: none;
   outline: none;
-  transition: border-color .15s, box-shadow .15s;
+  transition: border-color .15s, box-shadow .15s, transform .12s ease;
 }
 .select:hover { border-color: var(--on-surface); }
 .select:focus-visible, .select[aria-expanded="true"] {
   border-color: var(--primary);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 25%, transparent);
 }
+.select:not([aria-expanded="true"]):active { transform: scale(.95); }
 .select__value {
   display: flex; align-items: center; gap: 10px;
   padding-right: 28px;
@@ -347,6 +353,7 @@ ul.select__menu > li {
   color: var(--on-surface);
 }
 ul.select__menu > li:hover { background: var(--surface-variant); }
+ul.select__menu > li:active { background: color-mix(in srgb, var(--on-surface) 10%, var(--surface-variant)); }
 ul.select__menu > li[aria-selected="true"] {
   background: var(--secondary-container);
   color: var(--on-secondary-container);
@@ -374,6 +381,7 @@ ul.select__menu > li[aria-selected="true"] {
   color: var(--on-surface);
 }
 .select__page li:hover { background: var(--surface-variant); }
+.select__page li:active { background: color-mix(in srgb, var(--on-surface) 10%, var(--surface-variant)); }
 .select__page li[aria-selected="true"] {
   background: var(--secondary-container);
   color: var(--on-secondary-container);
@@ -401,7 +409,7 @@ ul.select__menu > li[aria-selected="true"] {
   padding: 14px 24px;
   font-size: 1rem; font-weight: 500;
   cursor: pointer;
-  transition: filter .15s, box-shadow .15s;
+  transition: filter .15s, box-shadow .15s, transform .12s ease;
 }
 .btn--filled {
   background: var(--primary);
@@ -410,4 +418,5 @@ ul.select__menu > li[aria-selected="true"] {
 }
 .btn--filled:hover { filter: brightness(1.06); box-shadow: var(--elev-2); }
 .btn--filled:active { filter: brightness(.94); }
+.btn:not(:disabled):active { transform: scale(.95); }
 .btn:disabled { opacity: .55; cursor: not-allowed; }
