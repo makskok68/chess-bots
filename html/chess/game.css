@@ -289,6 +289,8 @@
 .chat-sheet__pawn .queen-ic { display: none; }
 .chat-sheet[data-icon="queen"] .pawn-ic { display: none; }
 .chat-sheet[data-icon="queen"] .queen-ic { display: block; fill: var(--primary); }
+.chat-sheet[data-icon="dev"] .pawn-ic { display: none; }
+.chat-sheet[data-icon="dev"] .dev-ic { display: block; fill: var(--primary); }
 .chat-sheet__title { flex: 1; font-weight: 500; font-size: .95rem; }
 .chat-sheet__log {
   flex: 1;
@@ -374,6 +376,8 @@
 .chat-bubble__av .queen-ic { display: none; }
 .chat-bubble[data-icon="queen"] .pawn-ic { display: none; }
 .chat-bubble[data-icon="queen"] .queen-ic { display: block; fill: var(--primary); }
+.chat-bubble[data-icon="dev"] .pawn-ic { display: none; }
+.chat-bubble[data-icon="dev"] .dev-ic { display: block; fill: var(--primary); }
 .chat-bubble__body { min-width: 0; }
 .chat-bubble__text {
   font-size: .9rem;

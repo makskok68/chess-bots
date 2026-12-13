@@ -341,9 +341,10 @@ function renderCommSamples() {
   if (!samples.includes(commSamplesQuote)) {
     commSamplesQuote = samples[Math.floor(Math.random() * samples.length)];
   }
+  const avatar = (c && c.icon === 'queen') ? '/assets/qw_chess.png' : '/assets/c_white.png';
   commSamples.innerHTML = `
     <div class="comm-samples__row">
-      <img class="comm-samples__avatar" src="/assets/qw_chess.png" alt="">
+      <img class="comm-samples__avatar" src="${avatar}" alt="">
       <div class="comm-samples__bubble"></div>
     </div>`;
   commSamples.querySelector('.comm-samples__bubble').textContent = commSamplesQuote;

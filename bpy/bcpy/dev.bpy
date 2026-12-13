@@ -1,0 +1,205 @@
+"""Commentator dev — «Разработчик».
+
+Тот самый чувак, который это всё написал. Теперь он здесь,
+смотрит, как вы играете, и распиздюивает. Потому что он
+разработчик, а не какой-то business man.
+
+Приоритет событий (как в test3):
+  mate        — партия кончена, вы горите вместе с домом (Disaster Girl)
+  promotion   — пешка доросла до повышения
+  castle      — рокировка (спрячь король, как легаси-код от ревью)
+  slay        — играл очень плохо, но внезапно сделал нормальный ход
+                (Slay + подпись «Как он себя чувствует(Не бот):»)
+  die         — повесил фигуру
+  stupid      — упустил бесплатное взятие
+  praise      — взял тяжёлую фигуру
+  capture     — взял пешку
+  check       — шах
+  taunt       — соперник в минусе
+  quiet       — тихий ход (Calmly, это его родной мем)
+
+SUGAR_MOMMY нет: у разработчика нет денег, у него есть дедлайн.
+Стикеры — только Calmly / Slay / Disaster Girl (без chess-версии,
+chess_ — королевская собственность). Мемы «Когда...» добавятся
+позже, слоты в STICKERS уже готовы.
+"""
+
+import json
+import random
+from pathlib import Path
+
+import chess
+
+NAME = "Разработчик"
+RATING = 1337
+TITLE = "Разработчик"
+ICON = "dev"
+
+STICKERS = {
+    "blunder_h": "/assets/meme_calmly.jpeg",
+    "blunder_b": "/assets/meme_calmly.jpeg",
+    "inaccuracy_h": "/assets/meme_calmly.jpeg",
+    "inaccuracy_b": "/assets/meme_calmly.jpeg",
+    "slay": "/assets/meme_slay.jpeg",
+    "mate": "/assets/meme_disaster-girl.jpg",
+    "quiet": "/assets/meme_calmly.jpeg",
+    "when": "/assets/meme_when.jpg",
+}
+
+PIECE_IMPORTANCE = {
+    chess.PAWN: 1,
+    chess.KNIGHT: 3,
+    chess.BISHOP: 3,
+    chess.ROOK: 5,
+    chess.QUEEN: 9,
+}
+PIECE_NAMES = {
+    chess.PAWN: "пешку",
+    chess.KNIGHT: "коня",
+    chess.BISHOP: "слона",
+    chess.ROOK: "ладью",
+    chess.QUEEN: "ферзя",
+}
+
+SAMPLES = [
+    "Я не бизнесмен. Я разработчик. Я не зарабатываю на этом — я на этом горю.",
+    "Кто этот ход написал?.. А. Ну да. Я.",
+    "Спокойно. Мне похуй. Это просто прод.",
+    "Когда бот играет сильнее тебя, а ты его же и писал: 🙂",
+    "Этот код я писал в 3 ночи. И это видно. И в боте, и в твоей игре.",
+    "Работает — не трогай. Играешь плохо — не трогай тоже. Я не хочу в это лезть.",
+]
+
+_phrases_cache = None
+_last_phrase = {}
+
+
+def _load_phrases():
+    global _phrases_cache
+    if _phrases_cache is not None:
+        return _phrases_cache
+    _phrases_cache = {}
+    ddir = Path(__file__).parent / 'dev'
+    for f in sorted(ddir.glob('*.json')):
+        try:
+            data = json.loads(f.read_text(encoding='utf-8'))
+        except Exception:
+            continue
+        for cat, items in data.items():
+            if isinstance(items, list):
+                _phrases_cache.setdefault(cat, []).extend(items)
+    return _phrases_cache
+
+
+def _pick(pool_key):
+    phrases = _load_phrases().get(pool_key) or []
+    if not phrases:
+        return None
+    phrase = random.choice(phrases)
+    for _ in range(6):
+        if len(phrases) < 2 or _last_phrase.get(pool_key) != phrase:
+            break
+        phrase = random.choice(phrases)
+    _last_phrase[pool_key] = phrase
+    return phrase
+
+
+def _hanging_after(board, color):
+    result = []
+    for sq, p in board.piece_map().items():
+        if p.color != color or p.piece_type == chess.KING:
+            continue
+        if board.attackers(not color, sq) and not board.attackers(color, sq):
+            result.append((sq, p))
+    return result
+
+
+def _material_balance(board, color):
+    diff = 0
+    for _, p in board.piece_map().items():
+        if p.piece_type == chess.KING:
+            continue
+        v = PIECE_IMPORTANCE[p.piece_type]
+        diff += v if p.color == color else -v
+    return diff
+
+
+def comment(fen_before, last_move_uci, history, context=None):
+    context = context or {}
+    try:
+        board = chess.Board(fen_before)
+        move = chess.Move.from_uci(last_move_uci)
+        if move not in board.legal_moves:
+            return None
+        mover = board.turn
+        is_castle = board.is_castling(move)
+        is_promotion = move.promotion is not None
+        after = board.copy(stack=False)
+        after.push(move)
+    except Exception:
+        return None
+
+    mover_is_human = context.get('mover') == 'human'
+    new_hanging = []
+
+    if after.is_checkmate():
+        pool_key, sticker_key = 'mate', 'mate'
+    elif is_promotion:
+        pool_key, sticker_key = 'promotion', None
+    elif is_castle:
+        pool_key, sticker_key = 'castle', None
+    else:
+        before_hanging = {sq for sq, _ in _hanging_after(board, mover)}
+        after_hanging = _hanging_after(after, mover)
+        new_hanging = [(sq, p) for sq, p in after_hanging if sq not in before_hanging]
+        hang_heavy = any(
+            p.piece_type in (chess.ROOK, chess.BISHOP, chess.KNIGHT, chess.QUEEN)
+            for _, p in new_hanging
+        )
+
+        capture_val = 0
+        if board.is_capture(move):
+            t = board.piece_at(move.to_square)
+            if t:
+                capture_val = PIECE_IMPORTANCE[t.piece_type]
+
+        is_check = after.is_check()
+        mat = _material_balance(after, mover)
+        opp_mat = _material_balance(after, not mover)
+
+        if hang_heavy:
+            blunder_key = 'blunder_h' if mover_is_human else 'blunder_b'
+            pool_key, sticker_key = blunder_key, blunder_key
+        elif mover_is_human and mat < -2 and capture_val >= 3:
+            pool_key, sticker_key = 'slay', 'slay'
+        elif capture_val >= 3:
+            pool_key, sticker_key = 'capture_big', None
+        elif capture_val == 1:
+            pool_key, sticker_key = 'capture', None
+        elif is_check:
+            pool_key, sticker_key = 'check', None
+        elif opp_mat < -5:
+            pool_key, sticker_key = 'taunt', None
+        else:
+            pool_key, sticker_key = 'quiet', 'quiet'
+
+    skip = 0.5
+    if mover_is_human:
+        skip *= 0.8
+    if pool_key == 'mate':
+        skip = 0.0
+    if random.random() < skip:
+        return None
+
+    phrase = _pick(pool_key)
+    if phrase is None:
+        return None
+
+    if '{piece}' in phrase:
+        hung_type = new_hanging[0][1].piece_type if new_hanging else chess.PAWN
+        phrase = phrase.replace('{piece}', PIECE_NAMES.get(hung_type, 'фигуру'))
+
+    sticker = STICKERS.get(sticker_key) if sticker_key else None
+    if sticker:
+        return {'text': phrase, 'sticker': sticker}
+    return phrase

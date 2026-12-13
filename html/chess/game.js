@@ -392,6 +392,7 @@ function showChatBubble(cmt) {
     '<span class="chat-bubble__av" aria-hidden="true">' +
     '<svg class="pawn-ic" viewBox="0 0 24 24"><path d="M12 2a3.2 3.2 0 0 1 2.1 5.6A6 6 0 0 1 17.6 13h-2.4l1.8 8H7l1.8-8H6.4a6 6 0 0 1 3.5-5.4A3.2 3.2 0 0 1 12 2z"/></svg>' +
     '<svg class="queen-ic" viewBox="0 0 24 24"><path d="M12 2.2a1.7 1.7 0 0 1 .9 3.14l1.9 4.06 3.4-2.6a1.7 1.7 0 1 1 1.3 1.9l-2.1 6.5H6.6l-2.1-6.5a1.7 1.7 0 1 1 1.3-1.9l3.4 2.6 1.9-4.06A1.7 1.7 0 0 1 12 2.2z"/><path d="M6.9 16.4h10.2L16.3 21H7.7z"/></svg>' +
+    '<svg class="dev-ic" viewBox="0 0 24 24"><path d="m7 6-6 6 6 6 1.4-1.4L3.8 12l4.6-4.6L7 6zm10 0-1.4 1.4L20.2 12l-4.6 4.6L17 18l6-6-6-6zm-4.7 13.2-1.8-.5 4-13.9 1.8.5-4 13.9z"/></svg>' +
     '</span>';
   const body = document.createElement('div');
   body.className = 'chat-bubble__body';
