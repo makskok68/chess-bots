@@ -138,7 +138,7 @@ def score_risk(board, move):
 
 
 def _quick_score(board, move):
-    """Дешёвая сортировка ходов без push (взятия/промоушен/центр)."""
+    """Дешёвая сортировка ходов без push (взятия/промоушен/центр/шах)."""
     s = 0
     target = board.piece_at(move.to_square)
     if target:
@@ -147,6 +147,8 @@ def _quick_score(board, move):
         s += PIECE_VALUES[move.promotion]
     if move.to_square in CENTER_SQUARES:
         s += 20
+    if board.gives_check(move):
+        s += 100000
     return s
 
 
@@ -164,7 +166,8 @@ def _alpha_beta(board, perspective, depth, alpha, beta):
     if depth == 0:
         return eval_material(board) * (1 if perspective == chess.WHITE else -1)
 
-    moves = _ordered_top(board, list(board.legal_moves), BRANCH)
+    moves = list(board.legal_moves) if board.is_check() else _ordered_top(
+        board, list(board.legal_moves), BRANCH)
 
     if board.turn == perspective:
         best = -INF

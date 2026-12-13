@@ -126,7 +126,7 @@ def _quick_score(board, move):
     test = board.copy(stack=False)
     test.push(move)
     if test.is_check():
-        s += 50
+        s += 100000
     if move.to_square in CENTER_SQUARES:
         s += 20
     return s
@@ -147,7 +147,8 @@ def _alpha_beta(board, perspective, depth, alpha, beta):
     if depth == 0:
         return eval_material(board) * (1 if perspective == chess.WHITE else -1)
 
-    moves = _ordered_top(board, list(board.legal_moves), BRANCH)
+    moves = list(board.legal_moves) if board.is_check() else _ordered_top(
+        board, list(board.legal_moves), BRANCH)
 
     if board.turn == perspective:
         best = -INF

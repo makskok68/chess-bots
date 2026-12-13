@@ -140,7 +140,10 @@ def _mvv_lva(board, move):
     attacker = board.piece_at(move.from_square)
     v = PIECE_VALUES[victim.piece_type]
     a = PIECE_VALUES[attacker.piece_type] if attacker else 0
-    return v * 10 - a
+    s = v * 10 - a
+    if board.gives_check(move):
+        s += 100000
+    return s
 
 
 def _ordered_top(board, moves, n):
@@ -157,7 +160,8 @@ def _alpha_beta(board, perspective, depth, alpha, beta):
     if depth == 0:
         return eval_material(board) * (1 if perspective == chess.WHITE else -1)
 
-    moves = _ordered_top(board, list(board.legal_moves), BRANCH)
+    moves = list(board.legal_moves) if board.is_check() else _ordered_top(
+        board, list(board.legal_moves), BRANCH)
 
     if board.turn == perspective:
         best = -INF
