@@ -21,7 +21,7 @@
   background: var(--surface-variant);
   color: var(--on-surface);
   text-decoration: none;
-  transition: transform .12s, filter .15s;
+  transition: transform .12s ease, filter .15s;
 }
 .games__back svg {
   width: 22px;
@@ -30,7 +30,7 @@
   fill: currentColor;
 }
 .games__back:hover { filter: brightness(.95); }
-.games__back:active { transform: scale(.94); }
+.games__back:active { transform: scale(.95); }
 .games__title { margin: 0; font-size: 1.6rem; font-weight: 500; flex: 1; }
 
 #gamesList {
@@ -147,6 +147,7 @@
 }
 .filter-opts button:hover { background: var(--surface-variant); }
 .filter-opts button:active { transform: scale(.95); }
+.filter-opts button.is-active { animation: chip-pop .25s ease; }
 .filter-opts button.is-active {
   background: var(--secondary-container);
   color: var(--on-secondary-container);
@@ -165,4 +166,4 @@
   transition: background .15s, transform .12s;
 }
 .filter-reset:hover { background: var(--surface-variant); }
-.filter-reset:active { transform: scale(.97); }
+.filter-reset:active { transform: scale(.95); }

@@ -23,7 +23,7 @@
   background: var(--surface-variant);
   color: var(--on-surface);
   text-decoration: none;
-  transition: transform .12s, filter .15s;
+  transition: transform .12s ease, filter .15s;
 }
 .game__back svg {
   width: 22px;
@@ -32,7 +32,7 @@
   fill: currentColor;
 }
 .game__back:hover { filter: brightness(.95); }
-.game__back:active { transform: scale(.94); }
+.game__back:active { transform: scale(.95); }
 /* ===== История ходов ===== */
 .history {
   display: flex;
