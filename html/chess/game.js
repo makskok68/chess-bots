@@ -364,14 +364,62 @@ function renderChat() {
 
 function updateChatTop() {
   const rect = boardEl.getBoundingClientRect();
-  const top = Math.max(rect.bottom + 10, Math.round(window.innerHeight * 0.3));
+  const top = Math.max(rect.bottom, Math.round(window.innerHeight * 0.3));
   chatSheet.style.setProperty('--chat-top', top + 'px');
+}
+
+let chatBubbleEl = null;
+let chatBubbleTimer = null;
+let lastBubblePly = -1;
+
+function hideChatBubble() {
+  if (!chatBubbleEl) return;
+  const el = chatBubbleEl;
+  clearTimeout(chatBubbleTimer);
+  chatBubbleEl = null;
+  if (el.classList.contains('is-out')) return;
+  el.classList.add('is-out');
+  setTimeout(() => el.remove(), 260);
+}
+
+function showChatBubble(cmt) {
+  if (!cmt || !chatSheet.hidden) return;
+  hideChatBubble();
+  const b = document.createElement('div');
+  b.className = 'chat-bubble';
+  b.setAttribute('data-icon', state.commentator_icon || 'pawn');
+  b.innerHTML =
+    '<span class="chat-bubble__av" aria-hidden="true">' +
+    '<svg class="pawn-ic" viewBox="0 0 24 24"><path d="M12 2a3.2 3.2 0 0 1 2.1 5.6A6 6 0 0 1 17.6 13h-2.4l1.8 8H7l1.8-8H6.4a6 6 0 0 1 3.5-5.4A3.2 3.2 0 0 1 12 2z"/></svg>' +
+    '<svg class="queen-ic" viewBox="0 0 24 24"><path d="M12 2.2a1.7 1.7 0 0 1 .9 3.14l1.9 4.06 3.4-2.6a1.7 1.7 0 1 1 1.3 1.9l-2.1 6.5H6.6l-2.1-6.5a1.7 1.7 0 1 1 1.3-1.9l3.4 2.6 1.9-4.06A1.7 1.7 0 0 1 12 2.2z"/><path d="M6.9 16.4h10.2L16.3 21H7.7z"/></svg>' +
+    '</span>';
+  const body = document.createElement('div');
+  body.className = 'chat-bubble__body';
+  const txt = document.createElement('div');
+  txt.className = 'chat-bubble__text';
+  txt.textContent = cmt.text;
+  body.appendChild(txt);
+  if (cmt.sticker) {
+    const img = document.createElement('img');
+    img.className = 'chat-bubble__sticker';
+    img.src = cmt.sticker;
+    img.alt = '';
+    img.loading = 'lazy';
+    body.appendChild(img);
+  }
+  b.appendChild(body);
+  b.addEventListener('click', () => { hideChatBubble(); setChatOpen(true); }, { once: true });
+  document.body.appendChild(b);
+  chatBubbleEl = b;
+  chatBubbleTimer = setTimeout(hideChatBubble, 6000);
 }
 
 function setChatOpen(open) {
   clearTimeout(chatCloseTimer);
+  chatBtn.classList.toggle('is-open', open);
   if (open) {
     updateChatTop();
+    hideChatBubble();
     chatSheet.classList.remove('is-closing');
     chatSheet.hidden = false;
     chatBadge.hidden = true;
@@ -389,7 +437,6 @@ chatBtn.addEventListener('click', () => setChatOpen(chatSheet.hidden));
 window.addEventListener('resize', () => {
   if (!chatSheet.hidden) updateChatTop();
 });
-document.getElementById('chatClose').addEventListener('click', () => setChatOpen(false));
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !chatSheet.hidden) setChatOpen(false);
 });
@@ -510,6 +557,7 @@ function applyState(s) {
 
   const notices = s.notices || [];
   const prevLen = state ? state.history.length : 0;
+  const firstState = !state;
   if (initialLoad) {
     shownNotices = notices.length;
     initialLoad = false;
@@ -522,6 +570,13 @@ function applyState(s) {
   if (chatSheet.hidden) {
     chatBadge.hidden = totalComments === 0;
     chatBadge.textContent = totalComments > 9 ? '9+' : String(totalComments);
+    if (!firstState && totalComments) {
+      const last = s.comments[totalComments - 1];
+      if (last && last.ply > lastBubblePly) {
+        lastBubblePly = last.ply;
+        showChatBubble(last);
+      }
+    }
   } else {
     chatBadge.hidden = true;
     renderChat();
