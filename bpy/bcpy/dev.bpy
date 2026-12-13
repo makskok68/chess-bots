@@ -1,27 +1,29 @@
 """Commentator dev — «Разработчик».
 
-Тот самый чувак, который это всё написал. Теперь он здесь,
-смотрит, как вы играете, и распиздюивает. Потому что он
-разработчик, а не какой-то business man.
+Тот самый чувак, который это всё написал. Вайб кодер, пьёт чай,
+ставит на людей и потом снимает ставки. Коротко, по-свойски,
+🌚✌️. Клише игрока предсказывает: e2e4 → «А что дальше? Конь g1f3?».
 
-Приоритет событий (как в test3):
-  mate        — партия кончена, вы горите вместе с домом (Disaster Girl)
+Приоритет событий:
+  cliche      — игрок начал с известного дебютного шаблона
+  mate_b      — бот поставил мат («Бот типа:» + Disaster Girl)
+  mate_h      — игрок поставил мат («Вы горите вместе с домом»)
   promotion   — пешка доросла до повышения
-  castle      — рокировка (спрячь король, как легаси-код от ревью)
+  castle      — рокировка
   slay        — играл очень плохо, но внезапно сделал нормальный ход
-                (Slay + подпись «Как он себя чувствует(Не бот):»)
+                (Slay + «Как он себя чувствует(Не бот):»)
   die         — повесил фигуру
   stupid      — упустил бесплатное взятие
   praise      — взял тяжёлую фигуру
   capture     — взял пешку
   check       — шах
-  taunt       — соперник в минусе
+  taunt_h/b   — игрок/бот в минусе (футбол, ставки)
   quiet       — тихий ход (Calmly, это его родной мем)
 
-SUGAR_MOMMY нет: у разработчика нет денег, у него есть дедлайн.
+SUGAR_MOMMY нет: у разработчика нет денег, у него есть чай.
 Стикеры — только Calmly / Slay / Disaster Girl (без chess-версии,
 chess_ — королевская собственность). Мемы «Когда...» добавятся
-позже, слоты в STICKERS уже готовы.
+позже, слот в STICKERS уже готов.
 """
 
 import json
@@ -62,13 +64,20 @@ PIECE_NAMES = {
 }
 
 SAMPLES = [
-    "Я не бизнесмен. Я разработчик. Я не зарабатываю на этом — я на этом горю.",
-    "Кто этот ход написал?.. А. Ну да. Я.",
-    "Спокойно. Мне похуй. Это просто прод.",
-    "Когда бот играет сильнее тебя, а ты его же и писал: 🙂",
-    "Этот код я писал в 3 ночи. И это видно. И в боте, и в твоей игре.",
-    "Работает — не трогай. Играешь плохо — не трогай тоже. Я не хочу в это лезть.",
+    "🌚✌️ А что дальше? Конь g1f3?",
+    "У тебя клише больше чем у меня... А я вайб кодер. Тебе же хуже.",
+    "Я никогда не понимал футбол. До этой катки конечно.",
+    "Спокойно. Я вообще-то чай пью, но мне похуй.",
+    "Бот типа:",
+    "Не я же сижу в шахматах.",
 ]
+
+CLICHE_FIRST = {
+    "e2e4": "🌚✌️ А что дальше? Конь g1f3?",
+    "d2d4": "🌚✌️ Дальше c2c4, угадал? Скажи сразу, я чай налью.",
+    "g1f3": "🌚✌️ Конь в центр. Классика. Дальше e2e4, спорим?",
+    "c2c4": "🌚✌️ Английское начало. Ладно. Скучаю уже.",
+}
 
 _phrases_cache = None
 _last_phrase = {}
@@ -124,6 +133,21 @@ def _material_balance(board, color):
     return diff
 
 
+def _cliche_check(history, last_move_uci, mover_is_human):
+    if not mover_is_human:
+        return None
+    if not history and last_move_uci in CLICHE_FIRST:
+        return CLICHE_FIRST[last_move_uci]
+    if (
+        len(history) == 2
+        and history[0] == 'e2e4'
+        and history[1] == 'e7e5'
+        and last_move_uci == 'g1f3'
+    ):
+        return _pick('cliche_follow')
+    return None
+
+
 def comment(fen_before, last_move_uci, history, context=None):
     context = context or {}
     try:
@@ -143,7 +167,7 @@ def comment(fen_before, last_move_uci, history, context=None):
     new_hanging = []
 
     if after.is_checkmate():
-        pool_key, sticker_key = 'mate', 'mate'
+        pool_key, sticker_key = ('mate_h' if mover_is_human else 'mate_b'), 'mate'
     elif is_promotion:
         pool_key, sticker_key = 'promotion', None
     elif is_castle:
@@ -165,7 +189,6 @@ def comment(fen_before, last_move_uci, history, context=None):
 
         is_check = after.is_check()
         mat = _material_balance(after, mover)
-        opp_mat = _material_balance(after, not mover)
 
         if hang_heavy:
             blunder_key = 'blunder_h' if mover_is_human else 'blunder_b'
@@ -178,15 +201,20 @@ def comment(fen_before, last_move_uci, history, context=None):
             pool_key, sticker_key = 'capture', None
         elif is_check:
             pool_key, sticker_key = 'check', None
-        elif opp_mat < -5:
-            pool_key, sticker_key = 'taunt', None
+        elif mat < -5:
+            pool_key, sticker_key = 'taunt_h' if mover_is_human else 'taunt_b', None
         else:
             pool_key, sticker_key = 'quiet', 'quiet'
+
+    if mover_is_human and pool_key not in ('mate_h',):
+        cliche = _cliche_check(history, last_move_uci, mover_is_human)
+        if cliche and random.random() > 0.15:
+            return cliche
 
     skip = 0.5
     if mover_is_human:
         skip *= 0.8
-    if pool_key == 'mate':
+    if pool_key in ('mate_h', 'mate_b'):
         skip = 0.0
     if random.random() < skip:
         return None
