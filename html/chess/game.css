@@ -206,7 +206,6 @@
 }
 .chat-fab:hover { box-shadow: var(--elev-3); }
 .chat-fab:active { transform: scale(.94); }
-.chat-fab { filter: grayscale(1); }
 .chat-fab svg { width: 24px; height: 24px; fill: currentColor; display: block; }
 .chat-fab svg.chat-fab__x { display: none; }
 .chat-fab.is-open {
