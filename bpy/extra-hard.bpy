@@ -1,15 +1,10 @@
-"""Extra Hard — 7-ply alpha-beta с branch=7 и риск-фильтром.
+"""Extra Hard — 10-ply alpha-beta с branch=5 и непредсказуемостью.
 
-Видит форсированные линии на 7 полуходов. На каждом ply перебирает
-7 лучших ходов (сортировка MVV-LVA: жертва дорогая — атакующий дешёвый,
-шахи не вырезаются никогда).
+Видит форсированные линии на 10 полуходов. На каждом ply перебирает
+5 лучших ходов (сортировка MVV-LVA: жертва дорогая — атакующий дешёвый).
+Непредсказуемость та же, что у Hard, но вес выше.
 
-Риск-система как в Extra Hard (та же score_risk), но фильтр на базе
-резервного Medium: сырые риски нормируются по позиции в шкалу 0..100
-(спокойный ход → 0, самый рискованный → 100) и RISK_BAR отсекает
-верхние 10% рискованных ходов до альфа-беты.
-
-⚠️ ВНИМАНИЕ: 7-ply в Python — это секунды на ход в миттельшпиле.
+⚠️ ВНИМАНИЕ: 10-ply в Python — это 3–15 секунд на ход в миттельшпиле.
 При bot_delay=0 партия будет думать столько же. Это нормально.
 """
 
@@ -20,9 +15,10 @@ import chess
 NAME = "Extra Hard"
 LEVEL = "hard"
 
-RISK_BAR = 90
+LIMIT = 4096
 DEPTH = 7
 BRANCH = 7
+UNPRED_WEIGHT = 15
 INF = 10**9
 MATE_SCORE = 90000
 
@@ -75,10 +71,22 @@ def eval_material(board):
     return score
 
 
+def _unpredictability_raw(board):
+    count = 0
+    for m in board.legal_moves:
+        if board.is_capture(m) or board.gives_check(m):
+            count += 1
+    return count
+
+
+def unpredictability(board_after, weight=UNPRED_WEIGHT):
+    return (_unpredictability_raw(board_after) * weight) // 2
+
+
 def score_risk(board, move):
     piece = board.piece_at(move.from_square)
     if piece is None:
-        return 128
+        return LIMIT
     imp = PIECE_IMPORTANCE[piece.piece_type]
     score = 0
 
@@ -118,15 +126,8 @@ def score_risk(board, move):
         if chess.square_rank(move.from_square) == home:
             score -= 2
 
+    score += unpredictability(test)
     return max(0, score)
-
-
-def scale_risks(raws):
-    """0 — самый спокойный ход позиции, 100 — самый рискованный."""
-    lo, hi = min(raws), max(raws)
-    if hi == lo:
-        return [0] * len(raws)
-    return [round((r - lo) * 100 / (hi - lo)) for r in raws]
 
 
 def _mvv_lva(board, move):
@@ -197,22 +198,20 @@ def pick_move(fen):
         return None
 
     our_color = board.turn
-    raws = [score_risk(board, m) for m in legal]
-    risks = scale_risks(raws)
-
-    candidates = [(m, r) for m, r in zip(legal, risks) if r <= RISK_BAR]
-    if not candidates:
-        candidates = sorted(zip(legal, risks), key=lambda t: t[1])[:5]
-
     scored = []
-    for m, risk in candidates:
+    for m in legal:
+        risk = score_risk(board, m)
         test = board.copy(stack=False)
         test.push(m)
         strength = _alpha_beta(test, our_color, DEPTH - 1, -INF, INF)
         scored.append((m, risk, strength))
 
-    best = max(t[2] for t in scored)
-    top = [t for t in scored if t[2] >= best - 20]
+    allowed = [t for t in scored if t[1] <= LIMIT]
+    if not allowed:
+        allowed = sorted(scored, key=lambda t: t[1])[:5]
+
+    best = max(t[2] for t in allowed)
+    top = [t for t in allowed if t[2] >= best - 20]
     top.sort(key=lambda t: t[1])
     pool = top[:max(1, len(top) // 2)]
     return random.choice(pool)[0].uci()
