@@ -13,15 +13,24 @@
   gap: 12px;
 }
 .games__back {
-  width: 40px; height: 40px;
-  display: grid; place-items: center;
+  flex: 0 0 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
   border-radius: 50%;
-  color: var(--on-surface-variant);
+  background: var(--surface-variant);
+  color: var(--on-surface);
   text-decoration: none;
-  font-size: 1.2rem;
-  transition: background .15s, color .15s;
+  transition: transform .12s, filter .15s;
 }
-.games__back:hover { background: var(--surface-variant); color: var(--on-surface); }
+.games__back svg {
+  width: 22px;
+  height: 22px;
+  display: block;
+  fill: currentColor;
+}
+.games__back:hover { filter: brightness(.95); }
+.games__back:active { transform: scale(.94); }
 .games__title { margin: 0; font-size: 1.6rem; font-weight: 500; flex: 1; }
 
 #gamesList {
@@ -134,9 +143,10 @@
   color: var(--on-surface);
   font-size: .85rem;
   cursor: pointer;
-  transition: background .15s, color .15s;
+  transition: background .15s, color .15s, transform .12s;
 }
 .filter-opts button:hover { background: var(--surface-variant); }
+.filter-opts button:active { transform: scale(.95); }
 .filter-opts button.is-active {
   background: var(--secondary-container);
   color: var(--on-secondary-container);
@@ -152,6 +162,7 @@
   color: var(--primary);
   font-weight: 500;
   cursor: pointer;
-  transition: background .15s;
+  transition: background .15s, transform .12s;
 }
 .filter-reset:hover { background: var(--surface-variant); }
+.filter-reset:active { transform: scale(.97); }
