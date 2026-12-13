@@ -17,6 +17,7 @@ Medium:
 При bot_delay=0 партия будет думать столько же. Это нормально.
 """
 
+import heapq
 import random
 
 import chess
@@ -70,10 +71,17 @@ def pst_bonus(piece_type, sq):
     return bonus
 
 
+_PST = {
+    pt: [0 if pt == chess.KING else pst_bonus(pt, sq) for sq in range(64)]
+    for pt in PIECE_VALUES
+}
+
+
 def eval_material(board):
     score = 0
     for sq, piece in board.piece_map().items():
-        val = PIECE_VALUES[piece.piece_type] + pst_bonus(piece.piece_type, sq)
+        t = piece.piece_type
+        val = PIECE_VALUES[t] + _PST[t][sq]
         if piece.color == chess.WHITE:
             score += val
         else:
@@ -167,20 +175,34 @@ def _mvv_lva(board, move):
 
 def _ordered_top(board, moves, n):
     scored = [(_mvv_lva(board, m), m) for m in moves]
-    scored.sort(key=lambda x: x[0], reverse=True)
-    return [m for _, m in scored[:n]]
+    return [m for _, m in heapq.nlargest(n, scored, key=lambda x: x[0])]
+
+
+_tt_cache = {}
 
 
 def _alpha_beta(board, perspective, depth, alpha, beta):
     if board.is_checkmate():
         return -MATE_SCORE if board.turn == perspective else MATE_SCORE
-    if board.is_stalemate() or board.is_insufficient_material():
+    if board.is_stalemate():
         return 0
     if depth == 0:
-        return eval_material(board) * (1 if perspective == chess.WHITE else -1)
+        k0 = (board._transposition_key(), 0)
+        value = _tt_cache.get(k0)
+        if value is None:
+            value = eval_material(board) * (1 if perspective == chess.WHITE else -1)
+            _tt_cache[k0] = value
+        return value
+    if board.is_insufficient_material():
+        return 0
 
-    moves = list(board.legal_moves) if board.is_check() else _ordered_top(
-        board, list(board.legal_moves), BRANCH)
+    key = (board._transposition_key(), depth, alpha, beta)
+    cached = _tt_cache.get(key)
+    if cached is not None:
+        return cached
+
+    legal = list(board.legal_moves)
+    moves = legal if board.is_check() else _ordered_top(board, legal, BRANCH)
 
     if board.turn == perspective:
         best = -INF
@@ -194,20 +216,23 @@ def _alpha_beta(board, perspective, depth, alpha, beta):
                 alpha = best
             if alpha >= beta:
                 break
-        return best
+        value = best
+    else:
+        worst = INF
+        for m in moves:
+            board.push(m)
+            v = _alpha_beta(board, perspective, depth - 1, alpha, beta)
+            board.pop()
+            if v < worst:
+                worst = v
+            if worst < beta:
+                beta = worst
+            if alpha >= beta:
+                break
+        value = worst
 
-    worst = INF
-    for m in moves:
-        board.push(m)
-        v = _alpha_beta(board, perspective, depth - 1, alpha, beta)
-        board.pop()
-        if v < worst:
-            worst = v
-        if worst < beta:
-            beta = worst
-        if alpha >= beta:
-            break
-    return worst
+    _tt_cache[key] = value
+    return value
 
 
 def pick_move(fen):
@@ -215,6 +240,8 @@ def pick_move(fen):
     legal = list(board.legal_moves)
     if not legal:
         return None
+
+    _tt_cache.clear()
 
     our_color = board.turn
     raws = [score_risk(board, m) for m in legal]
@@ -229,13 +256,20 @@ def pick_move(fen):
         allowed = sorted(zip(legal, raws, risks), key=lambda t: t[1])[:5]
 
     scored = []
+    best = -INF
     for m, raw, norm in allowed:
         test = board.copy(stack=False)
         test.push(m)
-        strength = _alpha_beta(test, our_color, DEPTH - 1, -INF, INF)
+        if test.is_checkmate():
+            strength = MATE_SCORE
+        else:
+            alpha = best - 21 if best > -INF else -INF
+            strength = _alpha_beta(test, our_color, DEPTH - 1, alpha, INF)
+            if strength <= alpha:
+                continue
         scored.append((m, norm, strength))
-
-    best = max(t[2] for t in scored)
+        if strength > best:
+            best = strength
     top = [t for t in scored if t[2] >= best - 20]
     top.sort(key=lambda t: t[1])
     pool = top[:max(1, len(top) // 2)]
