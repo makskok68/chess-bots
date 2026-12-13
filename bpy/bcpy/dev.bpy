@@ -79,6 +79,8 @@ CLICHE_FIRST = {
     "c2c4": "🌚✌️ Английское начало. Ладно. Скучаю уже.",
 }
 
+FIANCHETTO_SQ = {"g2", "b7", "g7", "b2"}
+
 _phrases_cache = None
 _last_phrase = {}
 
@@ -165,11 +167,21 @@ def comment(fen_before, last_move_uci, history, context=None):
 
     mover_is_human = context.get('mover') == 'human'
     new_hanging = []
+    piece = board.piece_at(move.from_square)
+    piece_type = piece.piece_type if piece else chess.PAWN
 
     if after.is_checkmate():
         pool_key, sticker_key = ('mate_h' if mover_is_human else 'mate_b'), 'mate'
+    elif after.is_stalemate():
+        pool_key, sticker_key = 'stalemate', None
+    elif after.is_insufficient_material():
+        pool_key, sticker_key = 'dead_draw', None
+    elif move.promotion == chess.KNIGHT:
+        pool_key, sticker_key = 'underpromotion', None
     elif is_promotion:
         pool_key, sticker_key = 'promotion', None
+    elif board.is_en_passant(move):
+        pool_key, sticker_key = 'en_passant', None
     elif is_castle:
         pool_key, sticker_key = 'castle', None
     else:
@@ -180,6 +192,10 @@ def comment(fen_before, last_move_uci, history, context=None):
             p.piece_type in (chess.ROOK, chess.BISHOP, chess.KNIGHT, chess.QUEEN)
             for _, p in new_hanging
         )
+        old_still_hanging = [
+            (sq, p) for sq, p in after_hanging
+            if sq in before_hanging and sq != move.from_square
+        ]
 
         capture_val = 0
         if board.is_capture(move):
@@ -196,11 +212,21 @@ def comment(fen_before, last_move_uci, history, context=None):
         elif mover_is_human and mat < -2 and capture_val >= 3:
             pool_key, sticker_key = 'slay', 'slay'
         elif capture_val >= 3:
-            pool_key, sticker_key = 'capture_big', None
+            pool_key, sticker_key = ('first_blood' if len(history) < 6 else 'capture_big'), None
         elif capture_val == 1:
-            pool_key, sticker_key = 'capture', None
+            pool_key, sticker_key = ('first_blood' if len(history) < 6 else 'capture'), None
+        elif piece_type == chess.QUEEN and len(history) < 6:
+            pool_key, sticker_key = 'early_queen', None
+        elif is_check and len(after.checkers()) >= 2:
+            pool_key, sticker_key = 'double_check', None
         elif is_check:
             pool_key, sticker_key = 'check', None
+        elif not capture_val and old_still_hanging:
+            pool_key, sticker_key = 'ignored', None
+        elif piece_type == chess.BISHOP and chess.square_name(move.to_square) in FIANCHETTO_SQ:
+            pool_key, sticker_key = 'fianchetto', None
+        elif piece_type == chess.KING and len(history) >= 20:
+            pool_key, sticker_key = 'king_walk', None
         elif mat < -5:
             pool_key, sticker_key = 'taunt_h' if mover_is_human else 'taunt_b', None
         else:
@@ -214,7 +240,7 @@ def comment(fen_before, last_move_uci, history, context=None):
     skip = 0.5
     if mover_is_human:
         skip *= 0.8
-    if pool_key in ('mate_h', 'mate_b'):
+    if pool_key in ('mate_h', 'mate_b', 'stalemate', 'dead_draw'):
         skip = 0.0
     if random.random() < skip:
         return None
