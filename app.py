@@ -529,6 +529,10 @@ def _sticker(centry, key):
 
 def _queen_comment(g, seq, centry, pool, sticker_key, **subs):
     text = random.choice(pool)
+    for _ in range(5):
+        if len(pool) < 2 or text != g.get("last_comment"):
+            break
+        text = random.choice(pool)
     for k, v in subs.items():
         text = text.replace("{" + k + "}", str(v))
     entry = {"ply": seq, "text": text}

@@ -60,6 +60,7 @@ STICKERS = {
 }
 
 _phrases_cache = None
+_last_phrase = {}
 
 
 def _load_phrases():
@@ -247,6 +248,11 @@ def comment(fen_before, last_move_uci, history, context=None):
         return None
 
     phrase = random.choice(phrases)
+    for _ in range(6):
+        if len(phrases) < 2 or _last_phrase.get(pool_key) != phrase:
+            break
+        phrase = random.choice(phrases)
+    _last_phrase[pool_key] = phrase
 
     if '{piece}' in phrase:
         hung_type = new_hanging[0][1].piece_type if new_hanging else chess.PAWN
