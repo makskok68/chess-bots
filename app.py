@@ -455,7 +455,14 @@ def _build_context(g, mover_side, mover_spec):
     }
 
 
+def _is_see_game(g):
+    """Партия против See: комментатор молчит, счета королевы заблокированы."""
+    return (g["white"].get("bot") == "see" or g["black"].get("bot") == "see")
+
+
 def _run_commentator(g, fen_before, uci, history_before, mover_side, mover_spec, ctx):
+    if _is_see_game(g):
+        return None
     key = g.get("commentator_key")
     if not key or key not in _commentators:
         return None
@@ -607,6 +614,8 @@ def sugar_mommy(g, seq):
     centry = _commentators.get(g.get("commentator_key"))
     if not centry or not getattr(centry["module"], "SUGAR_MOMMY", False):
         return
+    if _is_see_game(g):
+        return  # Истинная королева бессильна: её счета заблокировали
     if g["status"] != "playing":
         return
     b = g["board"]

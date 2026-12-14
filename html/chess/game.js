@@ -589,6 +589,66 @@ function applyState(s) {
   }
 
   draw();
+  maybeSeeFinale(s);
+}
+
+/* ================== See: мат игрока -> глаз ==================
+   Против See комментатор молчит (глушит сервер). Если человек поставил
+   мат — дев говорит одну сломанную фразу, всё темнеет, и игрок уходит
+   на /chess/see.html. */
+const SEE_FINAL_LINE = 'В¿дишь ли ты &₽_+?';
+let seeFinaleStarted = false;
+
+function seeEyeSVG(inStar) {
+  const eye =
+    '<path d="M9 24q15-12 30 0q-15 12-30 0z" fill="none" stroke="#fff" stroke-width="2.4"/>' +
+    '<circle cx="24" cy="24" r="4" fill="#fff"/>';
+  if (!inStar) {
+    return '<svg viewBox="0 0 48 48" aria-hidden="true">' + eye + '</svg>';
+  }
+  return '<svg viewBox="0 0 48 48" aria-hidden="true">' +
+    '<path d="M24 8c1 8 4.5 11.5 12.5 12.5-8 1-11.5 4.5-12.5 12.5-1-8-4.5-11.5-12.5-12.5C19.5 19.5 23 16 24 8z" fill="#F7B500"/>' +
+    eye + '</svg>';
+}
+
+function maybeSeeFinale(s) {
+  if (seeFinaleStarted || !state || state.status !== 'finished') return;
+  const vsSee = (state.white.bot === 'see') || (state.black.bot === 'see');
+  if (!vsSee) return;
+  if (state.result !== '1-0' && state.result !== '0-1') return;
+  const winner = state.result === '1-0' ? 'w' : 'b';
+  if (winner !== myColor()) return;
+  seeFinaleStarted = true;
+  startSeeFinale();
+}
+
+function startSeeFinale() {
+  boardEl.classList.add('see-dim');
+  chipEl.hidden = true;
+
+  const isDev = state.commentator === 'dev';
+  const bubble = document.createElement('div');
+  bubble.className = 'see-bubble';
+  bubble.innerHTML =
+    '<span class="see-bubble__av" aria-hidden="true">' + seeEyeSVG(isDev) + '</span>' +
+    '<span class="see-bubble__text" id="seeText"></span>';
+  document.body.appendChild(bubble);
+
+  const txtEl = bubble.querySelector('#seeText');
+  let i = 0;
+  const tick = setInterval(() => {
+    txtEl.textContent = SEE_FINAL_LINE.slice(0, ++i);
+    if (i >= SEE_FINAL_LINE.length) {
+      clearInterval(tick);
+      setTimeout(() => {
+        const dark = document.createElement('div');
+        dark.className = 'see-blackout';
+        document.body.appendChild(dark);
+        requestAnimationFrame(() => dark.classList.add('is-on'));
+        setTimeout(() => { location.href = '/chess/see.html'; }, 1200);
+      }, 2400);
+    }
+  }, 55);
 }
 
 let es = null;

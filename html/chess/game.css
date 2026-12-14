@@ -422,3 +422,51 @@
 }
 @keyframes toast-in { to { opacity: 1; transform: translateY(0); } }
 @keyframes toast-out { to { opacity: 0; transform: translateY(8px); } }
+
+/* ===== See: финал партии ===== */
+.board.see-dim {
+  opacity: .4;
+  filter: saturate(.4) brightness(.7);
+  transition: opacity .7s ease, filter .7s ease;
+}
+
+.see-bubble {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  width: min(92vw, 480px);
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  background: #101014;
+  border: 1px solid #232329;
+  border-radius: 14px;
+  padding: 12px 14px;
+  z-index: 120;
+  animation: see-bubble-in .25s ease;
+}
+@keyframes see-bubble-in {
+  from { opacity: 0; transform: translate(-50%, 8px); }
+  to   { opacity: 1; transform: translate(-50%, 0); }
+}
+.see-bubble__av { flex: 0 0 34px; height: 34px; }
+.see-bubble__av svg { width: 100%; height: 100%; display: block; }
+.see-bubble__text {
+  font-size: .95rem;
+  color: rgba(255,255,255,.9);
+  min-height: 1.3em;
+  word-break: break-word;
+  font-family: monospace;
+}
+
+.see-blackout {
+  position: fixed;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+  pointer-events: all;
+  transition: opacity .9s ease;
+  z-index: 200;
+}
+.see-blackout.is-on { opacity: 1; }
