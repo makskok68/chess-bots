@@ -85,8 +85,11 @@ DEPTH=7, BRANCH=7, LIMIT=4096, RISK_BAR=90, UNPRED_WEIGHT=15, TT, alpha-sharing,
   на каждый свой ход) и штрафует ходы, ответом на которые противник возвращает
   партию в виденную позицию. Без этого два равных движка играют в пятнократное
   повторение.
-- Уровень `Impossible` в `bb.json`. Сборка как у extra-hard: `make` + `make install`;
-  на Termux — `make CXX=clang++ install`.
+- Уровень движок заявляет сам: при handshake печатает `id level Impossible`
+  (нестандартный UCI-токен, сервер читает, чужие GUI игнорируют). Приоритет
+  уровня: реестр bb.json → `id level` → `BB_DEFAULT_LEVELS` в app.py.
+  Сборка как у extra-hard: `make` + `make install`; на Termux —
+  `make CXX=clang++ install`.
 
 ## Комментаторы
 

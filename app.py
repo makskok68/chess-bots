@@ -81,7 +81,10 @@ def _extract_uci(text):
 # ---------- UCI протокол ----------
 
 def _uci_handshake(path, timeout=BB_TEST_TIMEOUT):
-    """Пробуем поговорить по UCI. Возвращает (ok, name)."""
+    """Пробуем поговорить по UCI. Возвращает (ok, name, level).
+
+    level — необязательный `id level <...>` (нестандартный токен, чужие GUI
+    его игнорируют): движок сам заявляет свой уровень при handshake."""
     try:
         proc = subprocess.Popen(
             [str(path)],
@@ -89,9 +92,9 @@ def _uci_handshake(path, timeout=BB_TEST_TIMEOUT):
             stderr=subprocess.DEVNULL, text=True, bufsize=1,
         )
     except Exception:
-        return False, None
+        return False, None, None
 
-    ok, name = False, None
+    ok, name, level = False, None, None
     try:
         if proc.poll() is None:
             try:
@@ -110,6 +113,8 @@ def _uci_handshake(path, timeout=BB_TEST_TIMEOUT):
             s = line.strip()
             if s.startswith("id name"):
                 name = s[len("id name"):].strip() or None
+            if s.startswith("id level"):
+                level = s[len("id level"):].strip() or None
             if s == "uciok":
                 ok = True
                 break
@@ -129,7 +134,7 @@ def _uci_handshake(path, timeout=BB_TEST_TIMEOUT):
             proc.stdout.close()
         except Exception:
             pass
-    return ok, name
+    return ok, name, level
 
 def _make_uci_caller(path, movetime_ms=DEFAULT_MOVETIME):
     def call(fen):
@@ -265,12 +270,14 @@ def load_binary_bots():
                 level = level or getattr(mod, "LEVEL", "medium")
 
             elif kind == "executable":
-                ok, uci_name = _uci_handshake(p)
+                ok, uci_name, uci_level = _uci_handshake(p)
                 if ok:
                     kind = "uci"
                     caller = _make_uci_caller(p, movetime_ms=movetime)
                     name = name or uci_name or p.stem
-                    level = level or BB_DEFAULT_LEVELS.get(p.name, "hard")
+                    # движок сам заявляет уровень (id level), реестр — второй источник,
+                    # BB_DEFAULT_LEVELS — последнийfallback для молчащих движков
+                    level = level or uci_level or BB_DEFAULT_LEVELS.get(p.name, "hard")
                 else:
                     caller = _make_argv_caller(p)
                     name = name or p.stem

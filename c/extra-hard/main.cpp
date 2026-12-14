@@ -462,6 +462,7 @@ int main() {
 
         if (cmd == "uci") {
             std::cout << "id name Extra Hard\n";
+            std::cout << "id level hard\n";
             std::cout << "id author makskok68\n";
             std::cout << "uciok\n" << std::flush;
         } else if (cmd == "isready") {
