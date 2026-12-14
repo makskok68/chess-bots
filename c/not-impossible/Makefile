@@ -37,6 +37,6 @@ debug: LDFLAGS  := -fsanitize=address,undefined
 debug: clean $(TARGET)
 
 clean:
-	rm -f $(OBJ) $(DEP) $(TARGET)
+	rm -f $(OBJ) $(DEP) $(TARGET) not-impossible.bb
 
 -include $(DEP)
