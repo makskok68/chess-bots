@@ -1,0 +1,190 @@
+/* ===== See: экран глаза и ритуал ===== */
+html, body {
+  margin: 0;
+  height: 100%;
+  background: #050506;
+  overflow: hidden;
+  font-family: var(--font, "Roboto", "Segoe UI", system-ui, sans-serif);
+  color: #fff;
+}
+
+.eye-world {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  transition: opacity .6s ease;
+  background: radial-gradient(circle at 50% 45%, #0a0a0c 0%, #050506 55%, #020203 100%);
+}
+.eye-world.is-hidden { opacity: 0; pointer-events: none; }
+
+/* знаки вопроса */
+.qmarks span {
+  position: absolute;
+  color: #fff;
+  font-weight: 300;
+  user-select: none;
+  opacity: var(--o, .12);
+  filter: drop-shadow(0 0 6px rgba(255,255,255,.22));
+  animation: qdrift var(--d, 9s) ease-in-out infinite alternate;
+  transition: opacity .8s ease;
+}
+.qmarks span.flipped { opacity: calc(var(--o, .12) * 1.7); }
+@keyframes qdrift {
+  from { transform: translate(0, 0) rotate(var(--r, 0deg)); }
+  to   { transform: translate(var(--dx, 4px), var(--dy, -6px)) rotate(calc(var(--r, 0deg) + 9deg)); }
+}
+
+/* глаза */
+.eye {
+  position: absolute;
+  aspect-ratio: 120 / 64;
+}
+.eye svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+  filter: drop-shadow(0 0 9px rgba(255,255,255,.28));
+  animation: qdrift var(--d, 11s) ease-in-out infinite alternate;
+}
+.eye .eye-open { transition: opacity .9s ease, transform .9s ease; transform-origin: center; }
+.eye .eye-closed { opacity: 0; transition: opacity .9s ease; transform-origin: center; }
+.eye.closed .eye-open { opacity: 0; transform: scaleY(.05); }
+.eye.closed .eye-closed { opacity: 1; }
+
+.big-eye {
+  position: absolute;
+  left: 50%; top: 44%;
+  transform: translate(-50%, -50%);
+  width: min(52vmin, 340px);
+}
+.big-eye svg { width: 100%; height: auto; }
+.big-eye .eye-open, .big-eye .eye-closed { transition: opacity .8s ease, transform .8s ease; }
+.big-eye.squint .eye-open { transform: scaleY(.42) translateY(9%); }
+.big-eye.squint svg { filter: drop-shadow(0 0 16px rgba(255,255,255,.5)); }
+
+/* кнопка */
+.be-seen {
+  position: absolute;
+  left: 50%; bottom: 9%;
+  transform: translateX(-50%);
+  background: transparent;
+  border: 1px solid rgba(255,255,255,.22);
+  color: rgba(255,255,255,.72);
+  font-family: inherit;
+  font-size: .95rem;
+  letter-spacing: .22em;
+  padding: 13px 30px 13px 34px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: border-color .3s, color .3s, text-shadow .3s, opacity .6s;
+}
+.be-seen:hover {
+  border-color: rgba(255,255,255,.5);
+  color: #fff;
+  text-shadow: 0 0 12px rgba(255,255,255,.45);
+}
+.be-seen.is-gone { opacity: 0; pointer-events: none; }
+
+.see-count {
+  position: absolute;
+  top: 14px; right: 18px;
+  color: rgba(255,255,255,.16);
+  font-size: .78rem;
+  letter-spacing: .34em;
+  user-select: none;
+}
+
+.forget {
+  position: absolute;
+  top: 14px; left: 14px;
+  width: 11px; height: 11px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255,255,255,.14);
+  opacity: .14;
+  cursor: pointer;
+  padding: 0;
+  transition: opacity .3s;
+}
+.forget:hover { opacity: .5; }
+
+/* ===== ритуал ===== */
+.ritual {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 26px;
+  background: #030304;
+  transition: opacity .6s ease;
+  z-index: 10;
+}
+.ritual.is-hidden { opacity: 0; pointer-events: none; }
+
+.r-board {
+  display: grid;
+  grid-template-columns: repeat(3, var(--sq, 46px));
+  grid-auto-rows: var(--sq, 46px);
+  outline: 1px solid #242429;
+  transition: opacity .4s ease;
+}
+.r-cell { position: relative; }
+.r-piece {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: calc(var(--sq, 46px) * .74);
+  line-height: 1;
+  transition: transform .28s ease;
+  user-select: none;
+}
+.r-piece--me { color: #eceae6; cursor: pointer; }
+.r-piece--it { color: #7d7d87; }
+
+.r-red {
+  position: absolute;
+  inset: 8%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(122,10,14,.6) 0%, rgba(122,10,14,0) 70%);
+  pointer-events: none;
+}
+
+.censor {
+  position: absolute;
+  inset: 4%;
+  display: grid;
+  place-items: center;
+  background: rgba(0,0,0,.88);
+  border: 1px solid #1c1c20;
+  border-radius: 6px;
+  pointer-events: none;
+}
+.censor svg { width: 78%; height: auto; }
+
+.r-hint {
+  position: fixed;
+  bottom: 9%;
+  left: 0; right: 0;
+  text-align: center;
+  color: rgba(255,255,255,.2);
+  letter-spacing: .55em;
+  font-size: .85rem;
+  user-select: none;
+}
+
+/* затемнение */
+.blackout {
+  position: fixed;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .45s ease;
+  z-index: 50;
+}
+.blackout.is-on { opacity: 1; pointer-events: all; }

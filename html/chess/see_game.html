@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>See — ¿¿¿</title>
+<link rel="stylesheet" href="/index.css">
+<link rel="stylesheet" href="/chess/see_game.css">
+</head>
+<body data-mode="norm">
+<main class="sgame">
+  <header class="sgame__top">
+    <a class="sgame__back" href="/" aria-label="В меню">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+    </a>
+    <div class="sgame__title">
+      <span class="sgame__name">See</span>
+      <span class="sgame__diff">¿¿¿</span>
+    </div>
+  </header>
+
+  <p class="sgame__flavor">Истинная королева бессильна. Её счета заблокировали :(</p>
+
+  <div class="board-wrap">
+    <span class="board-mark" aria-hidden="true"></span>
+    <div class="board" id="board"></div>
+  </div>
+
+  <div class="turn-chip" id="chip" hidden></div>
+</main>
+
+<div class="bubble" id="bubble" hidden>
+  <span class="bubble__av" aria-hidden="true"></span>
+  <span class="bubble__text" id="bubbleText"></span>
+</div>
+
+<div class="blackout" id="blackout"></div>
+<script src="/chess/see_game.js"></script>
+</body>
+</html>

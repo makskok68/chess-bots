@@ -1,0 +1,339 @@
+/* ================== See: глаз, знаки, ритуал ================== */
+const RICK = 'https://youtu.be/dQw4w9WgXcQ?si=wYqog8_d1VyuWGlW';
+const TOTAL = 15;          // съеденных фигур до прищура
+const QCOUNT = 26;         // знаков вопроса на фоне
+const KEY = 'see.progress';
+
+const world = document.getElementById('world');
+const qmarksEl = document.getElementById('qmarks');
+const ringEl = document.getElementById('ring');
+const bigEyeEl = document.getElementById('bigEye');
+const countEl = document.getElementById('seeCount');
+const beSeenBtn = document.getElementById('beSeen');
+const forgetBtn = document.getElementById('forget');
+const ritualEl = document.getElementById('ritual');
+const rBoardEl = document.getElementById('rBoard');
+const rHintEl = document.getElementById('rHint');
+const blackoutEl = document.getElementById('blackout');
+
+let progress = loadProgress();
+let busy = false;
+let ritual = null;
+
+/* ---------- state ---------- */
+function loadProgress() {
+  try {
+    const p = JSON.parse(localStorage.getItem(KEY));
+    if (p && typeof p.eaten === 'number' && Array.isArray(p.flipped)) return p;
+  } catch (e) { /* забытый мусор — начинаем чисто */ }
+  return { eaten: 0, flipped: [] };
+}
+function saveProgress() {
+  localStorage.setItem(KEY, JSON.stringify(progress));
+}
+
+/* ---------- утилиты ---------- */
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+function eyeSVG(kind) {
+  if (kind === 'closed') {
+    return '<svg viewBox="0 0 120 64" aria-hidden="true">' +
+      '<path class="eye-closed" d="M10 34 Q60 52 110 34" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>';
+  }
+  const open =
+    '<g class="eye-open">' +
+    '<path d="M8 32 Q60 -6 112 32 Q60 70 8 32 Z" fill="none" stroke="#fff" stroke-width="4"/>' +
+    '<circle cx="60" cy="32" r="15" fill="#fff"/>' +
+    '<circle cx="60" cy="32" r="6.5" fill="#050506"/>' +
+    '</g>';
+  const closed = '<path class="eye-closed" d="M10 34 Q60 52 110 34" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>';
+  return '<svg viewBox="0 0 120 64" aria-hidden="true">' + open + closed + '</svg>';
+}
+
+/* ---------- звук ---------- */
+let audioCtx = null;
+function ensureAudio() {
+  if (!audioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) audioCtx = new AC();
+  }
+  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+}
+document.addEventListener('pointerdown', ensureAudio, { once: true });
+
+function playTone(freq, dur, { type = 'sine', gain = .12, when = 0, slide = 0 } = {}) {
+  if (!audioCtx || audioCtx.state !== 'running') return;
+  const t0 = audioCtx.currentTime + when;
+  const osc = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, t0);
+  if (slide) osc.frequency.exponentialRampToValueAtTime(Math.max(40, freq + slide), t0 + dur);
+  g.gain.setValueAtTime(gain, t0);
+  g.gain.exponentialRampToValueAtTime(.0001, t0 + dur);
+  osc.connect(g).connect(audioCtx.destination);
+  osc.start(t0);
+  osc.stop(t0 + dur + .02);
+}
+
+function playCapture() {
+  if (!audioCtx || audioCtx.state !== 'running') return;
+  const t0 = audioCtx.currentTime;
+  const len = Math.floor(audioCtx.sampleRate * .07);
+  const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  const src = audioCtx.createBufferSource();
+  const g = audioCtx.createGain();
+  g.gain.value = .5;
+  src.buffer = buf;
+  src.connect(g).connect(audioCtx.destination);
+  src.start(t0);
+  playTone(170, .16, { type: 'triangle', gain: .3, slide: -90 });
+}
+
+function playCheek() {
+  playTone(523, .16, { gain: .1 });
+  playTone(659, .22, { gain: .1, when: .14 });
+}
+
+/* ---------- знаки вопроса ---------- */
+function renderQMarks() {
+  qmarksEl.innerHTML = '';
+  for (let i = 0; i < QCOUNT; i++) {
+    const rnd = mulberry32(i * 7919 + 13);
+    const s = document.createElement('span');
+    s.textContent = progress.flipped.includes(i) ? '¿' : '?';
+    s.style.left = (4 + rnd() * 88) + '%';
+    s.style.top = (4 + rnd() * 86) + '%';
+    s.style.fontSize = (16 + rnd() * 30) + 'px';
+    s.style.setProperty('--o', (.07 + rnd() * .13).toFixed(2));
+    s.style.setProperty('--r', Math.round((rnd() - .5) * 50) + 'deg');
+    s.style.setProperty('--dx', Math.round((rnd() - .5) * 22) + 'px');
+    s.style.setProperty('--dy', Math.round((rnd() - .5) * 26) + 'px');
+    s.style.setProperty('--d', (7 + rnd() * 8).toFixed(1) + 's');
+    if (progress.flipped.includes(i)) s.classList.add('flipped');
+    qmarksEl.appendChild(s);
+  }
+}
+
+function flipSome() {
+  const pool = [];
+  for (let i = 0; i < QCOUNT; i++) if (!progress.flipped.includes(i)) pool.push(i);
+  const n = Math.min(2 + Math.floor(Math.random() * 2), pool.length);
+  for (let k = 0; k < n; k++) {
+    const idx = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
+    progress.flipped.push(idx);
+    const s = qmarksEl.children[idx];
+    if (s) { s.textContent = '¿'; s.classList.add('flipped'); }
+  }
+  saveProgress();
+}
+
+/* ---------- глаза вокруг большого ---------- */
+function renderRing(animateLast) {
+  ringEl.innerHTML = '';
+  for (let i = 0; i < TOTAL; i++) {
+    const rnd = mulberry32(i * 104729 + 7);
+    const ang = (-90 + i * 360 / TOTAL) * Math.PI / 180;
+    const rad = 36 + rnd() * 4;              // vmin
+    const x = 50 + Math.cos(ang) * rad;
+    const y = 44 + Math.sin(ang) * rad * .82;
+    const w = 8.5 + rnd() * 3.5;             // vmin
+    const eye = document.createElement('div');
+    eye.className = 'eye' + (i < progress.eaten ? ' closed' : '');
+    if (animateLast && i === progress.eaten - 1) eye.classList.add('closing-now');
+    eye.innerHTML = eyeSVG('open');
+    eye.style.left = x + '%';
+    eye.style.top = y + '%';
+    eye.style.width = w + 'vmin';
+    eye.style.transform = 'translate(-50%,-50%)';
+    eye.style.setProperty('--d', (9 + rnd() * 7).toFixed(1) + 's');
+    eye.insertAdjacentHTML('beforeend', eyeSVG('closed'));
+    ringEl.appendChild(eye);
+  }
+  countEl.textContent = progress.eaten + ' / ' + TOTAL;
+}
+
+/* закрыть один глаз с анимацией */
+function closeNextEye() {
+  const eye = ringEl.children[progress.eaten - 1];
+  if (eye) eye.classList.add('closed');
+  playTone(196, .3, { gain: .07, slide: -60 });
+  countEl.textContent = progress.eaten + ' / ' + TOTAL;
+}
+
+/* ---------- ритуал: мрачная доска ---------- */
+const R_COLS = 3, R_ROWS = 8;
+
+function renderRitualBoard() {
+  rBoardEl.innerHTML = '';
+  rBoardEl.style.setProperty('--sq', 'min(11vmin, 46px)');
+  const occ = {};
+  if (ritual) {
+    if (ritual.phase !== 'taken-away') occ[ritual.me.r * R_COLS + ritual.me.c] = 'me';
+    if (ritual.hunter && ritual.phase === 'run') occ[ritual.hunter.r * R_COLS + ritual.hunter.c] = 'it';
+  }
+  for (let r = 0; r < R_ROWS; r++) {
+    for (let c = 0; c < R_COLS; c++) {
+      const cell = document.createElement('div');
+      cell.className = 'r-cell';
+      cell.style.background = (r + c) % 2 ? '#141417' : '#0e0e11';
+      const k = r * R_COLS + c;
+      if (occ[k] === 'me') {
+        const p = document.createElement('div');
+        p.className = 'r-piece r-piece--me';
+        p.textContent = '♟';
+        cell.appendChild(p);
+        if (ritual.phase === 'censored') {
+          const cz = document.createElement('div');
+          cz.className = 'censor';
+          cz.innerHTML = '<svg viewBox="0 0 120 64" aria-hidden="true">' +
+            '<path d="M8 32 Q60 -6 112 32 Q60 70 8 32 Z" fill="none" stroke="#fff" stroke-width="4"/>' +
+            '<circle cx="60" cy="32" r="15" fill="#fff"/>' +
+            '<circle cx="60" cy="32" r="6.5" fill="#050506"/></svg>';
+          cell.appendChild(cz);
+        }
+      }
+      if (occ[k] === 'it') {
+        const p = document.createElement('div');
+        p.className = 'r-piece r-piece--it';
+        p.textContent = '♟';
+        cell.appendChild(p);
+      }
+      if (ritual && ritual.phase === 'censored' && occ[k] !== 'me') {
+        const dr = Math.abs(r - ritual.me.r), dc = Math.abs(c - ritual.me.c);
+        if (dr <= 1 && dc <= 1 && (dr || dc)) {
+          const red = document.createElement('div');
+          red.className = 'r-red';
+          cell.appendChild(red);
+        }
+      }
+      cell.dataset.r = r;
+      cell.dataset.c = c;
+      rBoardEl.appendChild(cell);
+    }
+  }
+}
+
+function startRitual() {
+  if (busy) return;
+  busy = true;
+  ritual = {
+    phase: 'run',
+    me: { r: 7, c: 1 },
+    hunter: null
+  };
+  beSeenBtn.classList.add('is-gone');
+  world.classList.add('is-hidden');
+  rHintEl.textContent = 'беги';
+  renderRitualBoard();
+  ritualEl.hidden = false;
+  ritualEl.classList.remove('is-hidden');
+  setTimeout(() => { busy = false; }, 700);
+}
+
+function blackout(on, ms) {
+  blackoutEl.classList.toggle('is-on', on);
+  return new Promise(res => setTimeout(res, ms));
+}
+
+async function captureSequence() {
+  busy = true;
+  ritual.phase = 'taken';
+  await blackout(true, 420);
+  playCapture();
+  await new Promise(res => setTimeout(res, 1900));
+  blackoutEl.classList.remove('is-on');
+  await new Promise(res => setTimeout(res, 450));
+  ritual.phase = 'censored';
+  ritual.hunter = null;
+  rHintEl.textContent = 'шагни';
+  renderRitualBoard();
+  await new Promise(res => setTimeout(res, 300));
+  busy = false;
+}
+
+async function finishRitual() {
+  busy = true;
+  ritual.phase = 'taken-away';
+  rBoardEl.style.opacity = '0';
+  await new Promise(res => setTimeout(res, 650));
+  blackoutEl.classList.add('is-on');
+  await new Promise(res => setTimeout(res, 900));
+  rBoardEl.style.opacity = '';
+  ritualEl.classList.add('is-hidden');
+  setTimeout(() => { ritualEl.hidden = true; }, 650);
+  progress.eaten++;
+  saveProgress();
+  await blackout(false, 500);
+  world.classList.remove('is-hidden');
+  renderQMarks();
+  closeNextEye();
+  if (progress.eaten >= TOTAL) {
+    beSeenBtn.classList.add('is-gone');
+    setTimeout(finale, 1100);
+  } else {
+    setTimeout(() => { busy = false; }, 800);
+  }
+}
+
+async function finale() {
+  bigEyeEl.classList.add('squint');
+  playCheek();
+  await new Promise(res => setTimeout(res, 1700));
+  await blackout(true, 700);
+  location.href = RICK;
+}
+
+function ritualClick() {
+  if (busy || !ritual) return;
+  if (ritual.phase === 'run') {
+    if (ritual.hunter &&
+        Math.abs(ritual.hunter.c - ritual.me.c) === 1 &&
+        Math.abs(ritual.hunter.r - ritual.me.r) === 1) {
+      captureSequence();
+      return;
+    }
+    ritual.me.r = Math.max(0, ritual.me.r - 2);
+    if (!ritual.hunter) {
+      const c = ritual.me.c === 1 ? (Math.random() < .5 ? 0 : 2) : 1;
+      ritual.hunter = { r: ritual.me.r, c };
+    } else {
+      ritual.hunter.r -= 1;
+    }
+    renderRitualBoard();
+  } else if (ritual.phase === 'censored') {
+    ritual.me.r -= 1;
+    renderRitualBoard();
+    finishRitual();
+  }
+}
+
+/* ---------- события ---------- */
+beSeenBtn.addEventListener('click', startRitual);
+rBoardEl.addEventListener('click', ritualClick);
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' || e.key === ' ') ritualClick();
+});
+forgetBtn.addEventListener('click', () => {
+  progress = { eaten: 0, flipped: [] };
+  saveProgress();
+  renderQMarks();
+  renderRing(false);
+  bigEyeEl.classList.remove('squint');
+  beSeenBtn.classList.remove('is-gone');
+});
+
+/* ---------- старт ---------- */
+bigEyeEl.innerHTML = eyeSVG('open');
+renderQMarks();
+renderRing(false);
+if (progress.eaten >= TOTAL) beSeenBtn.classList.add('is-gone');
