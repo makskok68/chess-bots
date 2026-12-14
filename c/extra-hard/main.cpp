@@ -221,7 +221,12 @@ int mvv_lva(Board& board, Move m) {
     }
     Piece attacker = board.at(m.from());
     int v = piece_value(victim.type());
-    int a = (attacker.type() != PieceType::NONE) ? piece_value(attacker.type()) : 0;
+    // LVA не для короля: piece_value(KING)=20000 превращало взятие королём
+    // в худший ход позиции, BRANCH его отрезал — взятия королём невидимы в поиске.
+    int a = (attacker.type() != PieceType::NONE &&
+             attacker.type() != PieceType::underlying::KING)
+                ? piece_value(attacker.type())
+                : 0;
     return s + v * 10 - a;
 }
 
