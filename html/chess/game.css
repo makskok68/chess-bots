@@ -470,3 +470,30 @@
   z-index: 200;
 }
 .see-blackout.is-on { opacity: 1; }
+
+/* ===== See: карточка попыток ===== */
+.see-attempt {
+  position: fixed;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #101014;
+  border: 1px solid #232329;
+  color: rgba(255,255,255,.85);
+  font-size: .8rem;
+  letter-spacing: .28em;
+  padding: 7px 20px 7px 24px;
+  border-radius: 999px;
+  z-index: 90;
+  user-select: none;
+  white-space: nowrap;
+}
+.see-attempt.is-rematch {
+  cursor: pointer;
+  border-color: rgba(255,255,255,.3);
+  transition: border-color .2s ease, color .2s ease;
+}
+.see-attempt.is-rematch:hover {
+  border-color: rgba(255,255,255,.55);
+  color: #fff;
+}

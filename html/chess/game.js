@@ -595,9 +595,23 @@ function applyState(s) {
 /* ================== See: мат игрока -> глаз ==================
    Против See комментатор молчит (глушит сервер). Если человек поставил
    мат — дев говорит одну сломанную фразу, всё темнеет, и игрок уходит
-   на /chess/see.html. */
+   на /chess/see.html. Проигрыш или ничья — карточка "Attempt N" сверху,
+   и так по победного. */
 const SEE_FINAL_LINE = 'В¿дишь ли ты &₽_+?';
+const SEE_ATTEMPTS_KEY = 'see.attempts';
+const SEE_COUNTED_KEY = 'see.counted';
 let seeFinaleStarted = false;
+let seeRematchBusy = false;
+
+const seeAttemptEl = document.getElementById('seeAttempt');
+
+function seeAttempts() {
+  return parseInt(localStorage.getItem(SEE_ATTEMPTS_KEY) || '0', 10) || 0;
+}
+
+function isSeeState(s) {
+  return !!(s && ((s.white && s.white.bot === 'see') || (s.black && s.black.bot === 'see')));
+}
 
 function seeEyeSVG(inStar) {
   const eye =
@@ -611,13 +625,56 @@ function seeEyeSVG(inStar) {
     eye + '</svg>';
 }
 
+function updateSeeBanner() {
+  if (!seeAttemptEl) return;
+  if (!isSeeState(state)) { seeAttemptEl.hidden = true; return; }
+  seeAttemptEl.hidden = false;
+  seeAttemptEl.textContent = 'Attempt ' + (seeAttempts() + 1);
+  const failed = state.status === 'finished' &&
+    (state.result === '1/2-1/2' ||
+      (state.result === '1-0' ? 'w' : state.result === '0-1' ? 'b' : null) !== myColor());
+  seeAttemptEl.classList.toggle('is-rematch', !!failed);
+}
+
+async function seeRematch() {
+  if (seeRematchBusy || !seeAttemptEl || !seeAttemptEl.classList.contains('is-rematch')) return;
+  seeRematchBusy = true;
+  try {
+    const res = await fetch('/api/game', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        white: state.white,
+        black: state.black,
+        bot_delay: state.bot_delay,
+        commentator: state.commentator || 'latest',
+      }),
+    });
+    if (!res.ok) throw new Error(res.statusText);
+    const g = await res.json();
+    location.href = `/chess/game.html?id=${encodeURIComponent(g.id)}`;
+  } catch (e) {
+    seeRematchBusy = false;
+  }
+}
+
+if (seeAttemptEl) seeAttemptEl.addEventListener('click', seeRematch);
+
+function onSeeFailure() {
+  if (localStorage.getItem(SEE_COUNTED_KEY) !== state.id) {
+    localStorage.setItem(SEE_COUNTED_KEY, state.id);
+    localStorage.setItem(SEE_ATTEMPTS_KEY, String(seeAttempts() + 1));
+  }
+  updateSeeBanner();
+}
+
 function maybeSeeFinale(s) {
-  if (seeFinaleStarted || !state || state.status !== 'finished') return;
-  const vsSee = (state.white.bot === 'see') || (state.black.bot === 'see');
-  if (!vsSee) return;
-  if (state.result !== '1-0' && state.result !== '0-1') return;
-  const winner = state.result === '1-0' ? 'w' : 'b';
-  if (winner !== myColor()) return;
+  if (!isSeeState(s)) return;
+  updateSeeBanner();
+  if (seeFinaleStarted || s.status !== 'finished') return;
+  if (s.result !== '1-0' && s.result !== '0-1') { onSeeFailure(); return; }
+  const winner = s.result === '1-0' ? 'w' : 'b';
+  if (winner !== myColor()) { onSeeFailure(); return; }
   seeFinaleStarted = true;
   startSeeFinale();
 }
@@ -625,6 +682,7 @@ function maybeSeeFinale(s) {
 function startSeeFinale() {
   boardEl.classList.add('see-dim');
   chipEl.hidden = true;
+  if (seeAttemptEl) seeAttemptEl.hidden = true;
 
   const isDev = state.commentator === 'dev';
   const bubble = document.createElement('div');
