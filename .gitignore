@@ -6,3 +6,5 @@ __pycache__/
 *.d
 chess_bot
 bpy/bb/bb.json
+bpy/bb/extra-hard.bb
+bpy/bb/not-impossible.bb
