@@ -27,6 +27,13 @@ GAMES_DIR.mkdir(exist_ok=True)
 BOT_MAX_ATTEMPTS = 3
 BB_TEST_TIMEOUT = 150
 DEFAULT_MOVETIME = 5000
+
+# Уровни для UCI-движков, у которых нет записи в bb.json (реестр не в git:
+# на свежем клоне файл создаётся с нуля, и уровень надо брать отсюда).
+BB_DEFAULT_LEVELS = {
+    "extra-hard.bb": "hard",
+    "not-impossible.bb": "Impossible",
+}
 START_FEN = chess.STARTING_FEN
 UCI_RE = re.compile(r'^\s*([a-h][1-8][a-h][1-8][qrbnQRBN]?)\s*$')
 
@@ -263,7 +270,7 @@ def load_binary_bots():
                     kind = "uci"
                     caller = _make_uci_caller(p, movetime_ms=movetime)
                     name = name or uci_name or p.stem
-                    level = level or "hard"
+                    level = level or BB_DEFAULT_LEVELS.get(p.name, "hard")
                 else:
                     caller = _make_argv_caller(p)
                     name = name or p.stem

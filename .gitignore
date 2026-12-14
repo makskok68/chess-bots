@@ -5,3 +5,4 @@ __pycache__/
 *.o
 *.d
 chess_bot
+bpy/bb/bb.json
