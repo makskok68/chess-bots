@@ -474,26 +474,30 @@
 /* ===== See: карточка попыток ===== */
 .see-attempt {
   position: fixed;
-  top: 10px;
+  top: 12px;
   left: 50%;
   transform: translateX(-50%);
-  background: #101014;
-  border: 1px solid #232329;
-  color: rgba(255,255,255,.85);
-  font-size: .8rem;
-  letter-spacing: .28em;
-  padding: 7px 20px 7px 24px;
-  border-radius: 999px;
-  z-index: 90;
+  background: var(--surface-container);
+  border: 1.5px solid var(--outline-variant);
+  color: var(--on-surface);
+  font-family: inherit;
+  font-size: .85rem;
+  font-weight: 500;
+  letter-spacing: .06em;
+  padding: 10px 16px;
+  border-radius: var(--radius-m);
+  box-shadow: var(--elev-1);
+  z-index: 40;
   user-select: none;
   white-space: nowrap;
+  transition: background .3s ease, color .3s ease, border-color .3s ease, box-shadow .2s ease;
 }
 .see-attempt.is-rematch {
   cursor: pointer;
-  border-color: rgba(255,255,255,.3);
-  transition: border-color .2s ease, color .2s ease;
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+  border-color: transparent;
 }
-.see-attempt.is-rematch:hover {
-  border-color: rgba(255,255,255,.55);
-  color: #fff;
-}
+.see-attempt.is-rematch:hover { box-shadow: var(--elev-2); }
+.see-attempt.is-rematch:active { transform: translateX(-50%) scale(.97); }
+.see-attempt[hidden] { display: none; }
