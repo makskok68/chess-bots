@@ -33,6 +33,7 @@ DEFAULT_MOVETIME = 5000
 BB_DEFAULT_LEVELS = {
     "extra-hard.bb": "hard",
     "not-impossible.bb": "Impossible",
+    "see.bb": "¿¿¿",
 }
 START_FEN = chess.STARTING_FEN
 UCI_RE = re.compile(r'^\s*([a-h][1-8][a-h][1-8][qrbnQRBN]?)\s*$')
