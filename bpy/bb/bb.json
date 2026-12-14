@@ -11,12 +11,12 @@
   },
   "not-impossible.bb": {
     "error": null,
-    "kind": "executable",
-    "level": "medium",
-    "loaded_at": "2026-12-09T14:15:29",
+    "kind": "uci",
+    "level": "Impossible",
+    "loaded_at": "2026-12-14T12:00:00",
     "movetime_ms": 5000,
-    "name": "not-impossible",
-    "sha256": "ea3b5ee7bda6f8d364e9f818376f2e86a96bd60257e82da13c5e1194154ce34c",
+    "name": "Not Impossible",
+    "sha256": "b3070468b5b74abb85518b7ef667ed3460cbbbe1fab2faa2d52db45d0a4b59b0",
     "status": "ok"
   },
   "stockfish.bb": {

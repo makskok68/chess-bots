@@ -36,6 +36,7 @@ Flask-сервер (`app.py`) + ванильный фронт (`html/`). Чел�
 | not-hard | 3 | 3 | 512 | 3 ply, шаховые ходы из прунинга не вырезаются (видит маты) |
 | hard | 5 | 4 | 1024 | 5 ply, шахи не вырезаются, UNPRED_WEIGHT=10 |
 | extra-hard | 7 | 7 | 4096 | Только как бинарник (`bpy/bb/extra-hard.bb`, см. c/extra-hard). 7 ply + двойной риск-фильтр: сырой LIMIT=4096 поверх нормировки риска 0..100 (RISK_BAR=90 из `reserve_medium`). Плюс непредсказуемость (UNPRED_WEIGHT=15). Шахи, включая тихие, не вырезаются. |
+| not-impossible | 8 | 8 | 8192 | Только как бинарник (`bpy/bb/not-impossible.bb`, см. c/not-impossible). 8 ply, LIMIT=8192, RISK_BAR=92, UNPRED_WEIGHT=12. Концепт «Lite Impossible»: rbranch = eval + strategy − risk (PST-таблицы, шах +50, взятия/промоушен). Шахи не вырезаются, повтор в линии поиска = ничья, анти-шарканье по истории партии. Уровень в bb.json — `Impossible`. |
 
 «Непредсказуемость» — намеренная механика: бот с некоторым весом предпочитает не самый топ-ход,
 чтобы играть по-человечески странно. Не удалять. Ply/branch тоже часть философии — не трогать.
@@ -66,6 +67,8 @@ C++-порты ботов живут в `c/<имя>/`, общий заголов
 - `c/extra-hard/` — полноценный **UCI-движок**: `uci` → `position fen ...` → `go movetime N`
   → `bestmove`. Собирается в `extra-hard.bb` и ложится в `bpy/bb/` (уровень `hard`
   прописан в `bb.json`). Видит и тихие шахи (`gives_check` в C++ дешёвый).
+- `c/not-impossible/` — 8-й уровень, тоже полный UCI, та же обвязка + PST/strategy
+  и анти-повторная логика (уровень `Impossible` в `bb.json`).
 - `c/not-hard/`, `c/test_not-hard/` — старые/экспериментальные порты.
 
 Сборка extra-hard:
@@ -75,6 +78,8 @@ cd c/extra-hard
 make          # соберёт ./extra-hard
 make install  # cp extra-hard → bpy/bb/extra-hard.bb
 ```
+
+Сборка not-impossible — так же (`cd c/not-impossible && make && make install`).
 
 Требуется `g++` с C++17 и `make`. Внимание: сборка по умолчанию использует `-march=native`,
 бинарник, собранный на x86, **не запустится на ARM/Termux** — на телефоне пересобрать самому

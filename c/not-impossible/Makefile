@@ -1,29 +1,42 @@
-# Makefile для Not Impossible (C++)
-# Сборка: make
-# Кладёт бинарник в bpy/bb/not-impossible.bb (сервер сам подхватит).
+# Makefile для Not Impossible UCI (Disservin/chess-library, header-only)
 
-CXX      ?= clang++
-CXXFLAGS ?= -std=c++17 -O3 -march=native -flto -Wall -Wextra -Wno-unused-parameter
+CXX      ?= g++
+CXXFLAGS ?= -std=c++17 -O3 -march=native -flto -Wall -Wextra -Wpedantic
 LDFLAGS  ?= -flto
-OUTDIR   ?= ./
-TARGET   ?= $(OUTDIR)/not-impossible.bb
 
-SRCS := main.cpp
-OBJS := $(SRCS:.cpp=.o)
+TARGET   := not-impossible
+SRC      := main.cpp
+OBJ      := $(SRC:.cpp=.o)
+DEP      := $(OBJ:.o=.d)
 
-.PHONY: all clean rebuild
+BB_DIR   := ../../bpy/bb
+BB_FILE  := $(BB_DIR)/not-impossible.bb
+
+.PHONY: all install clean debug release
 
 all: $(TARGET)
 
-$(TARGET): $(OBJS)
-	@mkdir -p $(OUTDIR)
-	$(CXX) $(OBJS) -o $(TARGET) $(LDFLAGS)
-	@echo "[ok] $(TARGET)"
+$(TARGET): $(OBJ)
+	$(CXX) $(CXXFLAGS) $(OBJ) -o $@ $(LDFLAGS)
 
-%.o: %.cpp chess.h
-	$(CXX) $(CXXFLAGS) -c $< -o $@
+%.o: %.cpp chess.hpp
+	$(CXX) $(CPPFLAGS) -MMD -MP $(CXXFLAGS) -c $< -o $@
+
+# Собрать и положить готовый .bb в bpy/bb/ (сервер подхватит при старте)
+install: $(TARGET)
+	cp $(TARGET) $(BB_FILE)
+
+# Переносимая сборка без -march=native
+release: CXXFLAGS := -std=c++17 -O3 -Wall -Wextra -Wpedantic
+release: LDFLAGS  :=
+release: clean $(TARGET)
+
+debug: CXXFLAGS := -std=c++17 -O0 -g3 -Wall -Wextra -Wpedantic \
+                   -fsanitize=address,undefined -fno-omit-frame-pointer
+debug: LDFLAGS  := -fsanitize=address,undefined
+debug: clean $(TARGET)
 
 clean:
-	rm -f $(OBJS) $(TARGET)
+	rm -f $(OBJ) $(DEP) $(TARGET)
 
-rebuild: clean all
+-include $(DEP)
