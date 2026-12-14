@@ -1,4 +1,4 @@
-# Makefile для Extra Hard argv (Disservin/chess-library, header-only)
+# Makefile для Extra Hard UCI (Disservin/chess-library, header-only)
 
 CXX      ?= g++
 CXXFLAGS ?= -std=c++17 -O3 -march=native -flto -Wall -Wextra -Wpedantic

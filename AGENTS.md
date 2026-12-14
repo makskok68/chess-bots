@@ -63,10 +63,9 @@ Flask-сервер (`app.py`) + ванильный фронт (`html/`). Чел�
 
 C++-порты ботов живут в `c/<имя>/`, общий заголовок — `chess.hpp` (Disservin's chess library).
 
-- `c/extra-hard/` — argv-движок без UCI: сервер зовёт `./extra-hard <FEN>`, движок печатает
-  ход в UCI на stdout. Собирается в `extra-hard.bb` и ложится в `bpy/bb/` (уровень `hard`
+- `c/extra-hard/` — полноценный **UCI-движок**: `uci` → `position fen ...` → `go movetime N`
+  → `bestmove`. Собирается в `extra-hard.bb` и ложится в `bpy/bb/` (уровень `hard`
   прописан в `bb.json`). Видит и тихие шахи (`gives_check` в C++ дешёвый).
-  UCI-движки в проекте — только готовые чужие (например, `stockfish.bb`).
 - `c/not-hard/`, `c/test_not-hard/` — старые/экспериментальные порты.
 
 Сборка extra-hard:

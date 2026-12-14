@@ -58,8 +58,8 @@ Flask-приложение. Состояние всего:
 
 ### C++-движок `c/extra-hard/`
 
-Единственный Extra Hard — бинарный. Движок на `chess.hpp` (Disservin) без UCI:
-сервер зовёт `./extra-hard <FEN>`, на stdout приходит ход.
+Единственный Extra Hard — бинарный, полный UCI: `uci` → `position fen` → `go movetime`
+→ `bestmove` (сервер детектит handshake сам).
 DEPTH=7, BRANCH=7, LIMIT=4096, RISK_BAR=90, UNPRED_WEIGHT=15, TT, alpha-sharing,
 пул best-20. Видит и **тихие шахи** (`gives_check` в C++ дешёвый), поэтому не слеп
 к тихим шах-матам. Собирается `make`, ставится `make install` → `bpy/bb/extra-hard.bb`.

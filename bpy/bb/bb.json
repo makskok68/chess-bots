@@ -1,12 +1,12 @@
 {
   "extra-hard.bb": {
     "error": null,
-    "kind": "executable",
+    "kind": "uci",
     "level": "hard",
-    "loaded_at": "2026-12-13T21:30:00",
+    "loaded_at": "2026-12-13T22:10:00",
     "movetime_ms": 5000,
     "name": "Extra Hard",
-    "sha256": "e0bffd5b60314e0968bca0b3542b702cb14b3100c357857e599aaa4c195472a9",
+    "sha256": "de586385391db63ddca52d1c4ec16c94f89acbade133ce26b636a14ac149bfee",
     "status": "ok"
   },
   "not-impossible.bb": {
