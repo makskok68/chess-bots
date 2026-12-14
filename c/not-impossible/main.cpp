@@ -177,7 +177,9 @@ int score_risk(Board& board, Move move) {
         if (attackers) {
             Bitboard defenders = get_attackers(board, us, move.to());
             if (!defenders) {
-                score += imp * 4;
+                // фигура повисает без защиты — риск в полцены фигуры,
+                // а не символические imp*4 (из-за этого ферзь «стоил» 36 рисков)
+                score += piece_value(piece.type()) / 2;
             } else {
                 int cheapest = 1000;
                 Bitboard bb = attackers;
@@ -354,6 +356,8 @@ int alpha_beta_impl(Board& board, Color perspective, int depth, int alpha, int b
         std::uint64_t h = board.hash();
         auto it = g_leaf.find(h);
         if (it != g_leaf.end()) return it->second;
+        // eval_material возвращает абсолют ("белые-плюс");
+        // знак -> относительное значение для perspective
         int v = eval_material(board) * (perspective == Color::WHITE ? 1 : -1);
         g_leaf[h] = v;
         return v;
@@ -361,9 +365,13 @@ int alpha_beta_impl(Board& board, Color perspective, int depth, int alpha, int b
 
     if (board.isInsufficientMaterial()) return 0;
 
+    // В шаховых узлах значение зависит от пути (повтор = 0), поэтому
+    // TT там не читаем и не пишем — иначе кэш отравляет соседние subtree.
     TTKey key{board.hash(), depth, alpha, beta};
-    auto cached = g_tt.find(key);
-    if (cached != g_tt.end()) return cached->second;
+    if (!chk) {
+        auto cached = g_tt.find(key);
+        if (cached != g_tt.end()) return cached->second;
+    }
 
     std::vector<Move> moves = chk ? std::vector<Move>()
                                   : ordered_top(board, ml, BRANCH);
@@ -397,7 +405,7 @@ int alpha_beta_impl(Board& board, Color perspective, int depth, int alpha, int b
         value = worst;
     }
 
-    g_tt[key] = value;
+    if (!chk) g_tt[key] = value;
     return value;
 }
 

@@ -13,10 +13,10 @@
     "error": null,
     "kind": "uci",
     "level": "Impossible",
-    "loaded_at": "2026-12-14T12:00:00",
+    "loaded_at": "2026-12-14T13:30:00",
     "movetime_ms": 5000,
     "name": "Not Impossible",
-    "sha256": "b3070468b5b74abb85518b7ef667ed3460cbbbe1fab2faa2d52db45d0a4b59b0",
+    "sha256": "93855ed83354bce779a2593922e32448104d478f305fd528551ff3640170c5d7",
     "status": "ok"
   },
   "stockfish.bb": {
