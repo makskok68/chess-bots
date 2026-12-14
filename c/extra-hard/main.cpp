@@ -1,6 +1,6 @@
-// Extra Hard UCI — C++ порт bpy/extra-hard.bpy.
+// Extra Hard — C++ движок (Disservin/chess-library, header-only).
 //
-// Та же философия выбора хода:
+// Философия выбора хода:
 //   * 7-ply alpha-beta, branch 7 (MVV-LVA + шахи никогда не вырезаются);
 //   * двойной риск-фильтр: сырой риск <= LIMIT (4096) и нормированный
 //     по позиции риск 0..100 <= RISK_BAR (90), как в резервном Medium;
@@ -9,12 +9,8 @@
 //     выбор из верхней половины;
 //   * таблица транспозиций + разделяемая альфа на корне (окно best-21).
 //
-// Отличие от питона: в C++ поиск дешевле, поэтому шаховые ходы не
-// вырезаются даже среди тихих (в питоне gives_check дорог и проверяется
-// только для взятий/промоушенов).
-//
-// Протокол: полный UCI. Сервер (app.py) сам детектит UCI-handshake
-// и зовёт движок как `position fen ...` + `go movetime N` + bestmove.
+// Протокол: argv, без UCI. Сервер (app.py) зовёт `./extra-hard <FEN>`,
+// движок печатает ход в UCI на stdout.
 
 #include <algorithm>
 #include <array>
@@ -424,9 +420,9 @@ RootResult go(Board& board, std::mt19937& rng, long long movetime_ms, int max_de
                                 .count();
         int score = r.best_score;
         if (score > MATE_SCORE / 2) {
-            std::cout << "info depth " << d << " score mate 1 time " << elapsed << "\n";
+            std::cerr << "info depth " << d << " score mate 1 time " << elapsed << "\n";
         } else {
-            std::cout << "info depth " << d << " score cp " << score
+            std::cerr << "info depth " << d << " score cp " << score
                       << " time " << elapsed << "\n";
         }
         if (movetime_ms > 0 && elapsed > movetime_ms / 2) break;
@@ -436,86 +432,28 @@ RootResult go(Board& board, std::mt19937& rng, long long movetime_ms, int max_de
 
 }  // namespace
 
-int main() {
+int main(int argc, char* argv[]) {
     std::ios::sync_with_stdio(false);
 
-    std::mt19937 rng(std::random_device{}());
-    Board board;  // стартовая позиция
-
-    std::string line;
-    while (std::getline(std::cin, line)) {
-        // trim
-        auto s = line.find_first_not_of(" \t\r\n");
-        if (s == std::string::npos) continue;
-        auto e = line.find_last_not_of(" \t\r\n");
-        std::string body = line.substr(s, e - s + 1);
-
-        std::vector<std::string> tok;
-        {
-            size_t i = 0;
-            while (i < body.size()) {
-                while (i < body.size() && body[i] == ' ') ++i;
-                size_t j = i;
-                while (j < body.size() && body[j] != ' ') ++j;
-                if (j > i) tok.push_back(body.substr(i, j - i));
-                i = j;
-            }
-        }
-        if (tok.empty()) continue;
-        const std::string& cmd = tok[0];
-
-        if (cmd == "uci") {
-            std::cout << "id name Extra Hard UCI\n";
-            std::cout << "id author makskok68\n";
-            std::cout << "uciok\n" << std::flush;
-        } else if (cmd == "isready") {
-            std::cout << "readyok\n" << std::flush;
-        } else if (cmd == "ucinewgame") {
-            clear_caches();
-        } else if (cmd == "position") {
-            size_t i = 1;
-            try {
-                if (i < tok.size() && tok[i] == "startpos") {
-                    board.setFen(chess::constants::STARTPOS);
-                    ++i;
-                } else if (i < tok.size() && tok[i] == "fen") {
-                    std::string fen;
-                    ++i;
-                    while (i < tok.size() && tok[i] != "moves") {
-                        fen += (fen.empty() ? "" : " ") + tok[i];
-                        ++i;
-                    }
-                    board.setFen(fen);
-                }
-                if (i < tok.size() && tok[i] == "moves") {
-                    ++i;
-                    for (; i < tok.size(); ++i) {
-                        Move m = uci::uciToMove(board, tok[i]);
-                        board.makeMove(m);
-                    }
-                }
-            } catch (const std::exception& ex) {
-                std::cerr << "position error: " << ex.what() << "\n";
-            }
-        } else if (cmd == "go") {
-            long long movetime_ms = 0;
-            int max_depth = DEPTH;
-            for (size_t i = 1; i + 1 < tok.size(); ++i) {
-                if (tok[i] == "movetime") movetime_ms = std::atoll(tok[i + 1].c_str());
-                if (tok[i] == "depth")    max_depth = std::atoi(tok[i + 1].c_str());
-            }
-            RootResult r = go(board, rng, movetime_ms, max_depth);
-            if (r.uci.empty()) {
-                std::cout << "bestmove (none)\n" << std::flush;
-            } else {
-                std::cout << "bestmove " << r.uci << "\n" << std::flush;
-            }
-        } else if (cmd == "stop") {
-            // поиск синхронный, нечего останавливать
-        } else if (cmd == "quit") {
-            break;
-        }
-        // неизвестные команды молча игнорируем (UCI допускает)
+    if (argc < 2) {
+        std::cerr << "Usage: ./extra-hard <FEN>" << std::endl;
+        return 1;
     }
+
+    Board board;
+    try {
+        board.setFen(argv[1]);
+    } catch (...) {
+        std::cerr << "Invalid FEN" << std::endl;
+        return 1;
+    }
+
+    std::mt19937 rng(std::random_device{}());
+    RootResult r = go(board, rng, 0, DEPTH);
+    if (r.uci.empty()) {
+        std::cerr << "no legal moves" << std::endl;
+        return 1;
+    }
+    std::cout << r.uci << std::endl;
     return 0;
 }

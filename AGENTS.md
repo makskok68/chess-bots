@@ -16,7 +16,8 @@ Flask-сервер (`app.py`) + ванильный фронт (`html/`). Чел�
 | `bcpy`| **Bot Commentator Python**| `bpy/bcpy/` — боты-комментаторы (`*.bpy`). Внутри папки `<имя>/` лежат их пулы реплик JSON. |
 
 Порядок загрузки: сначала всё из `bpy/bb/`, потом всё из `bpy/` — ключ, занятый бинарником,
-питоновский бот с тем же именем перекрыть не может (поэтому C++ extra-hard живёт под ключом `extra-hard-c`).
+питоновский бот с тем же именем перекрыть не может. Поэтому Extra Hard существует только
+как бинарник (`bpy/bb/extra-hard.bb`), питоновской версии нет.
 
 ## Как бот из bpy выбирает ход
 
@@ -34,7 +35,7 @@ Flask-сервер (`app.py`) + ванильный фронт (`html/`). Чел�
 | extra-medium | — | — | 256 | 2 ply |
 | not-hard | 3 | 3 | 512 | 3 ply, шаховые ходы из прунинга не вырезаются (видит маты) |
 | hard | 5 | 4 | 1024 | 5 ply, шахи не вырезаются, UNPRED_WEIGHT=10 |
-| extra-hard | 7 | 7 | 4096 | 7 ply + двойной риск-фильтр: сырой LIMIT=4096 поверх нормировки риска 0..100 (`scale_risks`, RISK_BAR=90 из `reserve_medium`). Плюс непредсказуемость (UNPRED_WEIGHT=15). Шахи, включая тихие, не вырезаются. |
+| extra-hard | 7 | 7 | 4096 | Только как бинарник (`bpy/bb/extra-hard.bb`, см. c/extra-hard). 7 ply + двойной риск-фильтр: сырой LIMIT=4096 поверх нормировки риска 0..100 (RISK_BAR=90 из `reserve_medium`). Плюс непредсказуемость (UNPRED_WEIGHT=15). Шахи, включая тихие, не вырезаются. |
 
 «Непредсказуемость» — намеренная механика: бот с некоторым весом предпочитает не самый топ-ход,
 чтобы играть по-человечески странно. Не удалять. Ply/branch тоже часть философии — не трогать.
@@ -62,18 +63,18 @@ Flask-сервер (`app.py`) + ванильный фронт (`html/`). Чел�
 
 C++-порты ботов живут в `c/<имя>/`, общий заголовок — `chess.hpp` (Disservin's chess library).
 
-- `c/extra-hard/` — полноценный **UCI-движок** (не argv-монстр): `uci` → `position fen ...` →
-  `go movetime N` → `bestmove`. Сервер зовёт его через `_uci_handshake` + `_make_uci_caller`
-  (DEFAULT_MOVETIME=5000). Собирается в `extra-hard-c.bb` и ложится в `bpy/bb/`.
-  Отличие от питоновского extra-hard: видит и тихие шахи (в питоне `gives_check` слишком дорог).
+- `c/extra-hard/` — argv-движок без UCI: сервер зовёт `./extra-hard <FEN>`, движок печатает
+  ход в UCI на stdout. Собирается в `extra-hard.bb` и ложится в `bpy/bb/` (уровень `hard`
+  прописан в `bb.json`). Видит и тихие шахи (`gives_check` в C++ дешёвый).
+  UCI-движки в проекте — только готовые чужие (например, `stockfish.bb`).
 - `c/not-hard/`, `c/test_not-hard/` — старые/экспериментальные порты.
 
 Сборка extra-hard:
 
 ```bash
 cd c/extra-hard
-make          # соберёт ./extra-hard-c
-make install  # cp extra-hard-c → bpy/bb/extra-hard-c.bb
+make          # соберёт ./extra-hard
+make install  # cp extra-hard → bpy/bb/extra-hard.bb
 ```
 
 Требуется `g++` с C++17 и `make`. Внимание: сборка по умолчанию использует `-march=native`,

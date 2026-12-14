@@ -1,16 +1,16 @@
-# Makefile для Extra Hard UCI (Disservin/chess-library, header-only)
+# Makefile для Extra Hard argv (Disservin/chess-library, header-only)
 
 CXX      ?= g++
 CXXFLAGS ?= -std=c++17 -O3 -march=native -flto -Wall -Wextra -Wpedantic
 LDFLAGS  ?= -flto
 
-TARGET   := extra-hard-c
+TARGET   := extra-hard
 SRC      := main.cpp
 OBJ      := $(SRC:.cpp=.o)
 DEP      := $(OBJ:.o=.d)
 
 BB_DIR   := ../../bpy/bb
-BB_FILE  := $(BB_DIR)/extra-hard-c.bb
+BB_FILE  := $(BB_DIR)/extra-hard.bb
 
 .PHONY: all install clean debug release
 

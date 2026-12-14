@@ -1,4 +1,14 @@
 {
+  "extra-hard.bb": {
+    "error": null,
+    "kind": "executable",
+    "level": "hard",
+    "loaded_at": "2026-12-13T21:30:00",
+    "movetime_ms": 5000,
+    "name": "Extra Hard",
+    "sha256": "e0bffd5b60314e0968bca0b3542b702cb14b3100c357857e599aaa4c195472a9",
+    "status": "ok"
+  },
   "not-impossible.bb": {
     "error": null,
     "kind": "executable",
