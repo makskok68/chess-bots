@@ -545,7 +545,7 @@ int move_strength(Board& board, Move m, Color perspective, int depth,
     board.makeMove(m);
     int s;
     if (is_checkmate_after(board)) {
-        s = MATE_SCORE;
+        s = (board.sideToMove() == perspective) ? -MATE_SCORE : MATE_SCORE;
     } else {
         s = alpha_beta(board, perspective, depth - 1, -INF, INF, path);
     }
@@ -810,7 +810,7 @@ Plan build_plan(Board& board, long long movetime_ms) {
     std::unordered_map<std::uint64_t, int> vpath;
     vpath.emplace(board.hash(), 1);
     const int chosen_v = move_strength(board, chosen, us, verify_depth, vpath);
-    int best_v = -INF;
+    int best_v = chosen_v;  // ветка конкурирует сама с собой: пустой пул альтернатив не проходит проверку через -INF
     for (int i = 0; i < ml.size(); ++i) {
         if (score_risk(board, ml[i]) > RISK_CAP) continue;
         best_v = std::max(best_v, move_strength(board, ml[i], us, verify_depth, vpath));

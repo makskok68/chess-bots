@@ -427,7 +427,10 @@ int move_strength(Board& board, Move m, Color perspective, int depth,
     board.makeMove(m);
     int s;
     if (is_checkmate_after(board)) {
-        s = MATE_SCORE;
+        // Знак по perspective: после makeMove(m) заматована сторона хода.
+        // move_strength зовётся и для ходов противника — их мат нам
+        // должен быть -MATE_SCORE, а не победой.
+        s = (board.sideToMove() == perspective) ? -MATE_SCORE : MATE_SCORE;
     } else {
         s = alpha_beta(board, perspective, depth - 1, -INF, INF, path);
     }
