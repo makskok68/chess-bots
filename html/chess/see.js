@@ -116,8 +116,8 @@ function renderQMarks() {
     s.style.fontSize = (16 + rnd() * 30) + 'px';
     s.style.setProperty('--o', (.07 + rnd() * .13).toFixed(2));
     s.style.setProperty('--r', Math.round((rnd() - .5) * 50) + 'deg');
-    s.style.setProperty('--dx', Math.round((rnd() - .5) * 22) + 'px');
-    s.style.setProperty('--dy', Math.round((rnd() - .5) * 26) + 'px');
+    s.style.setProperty('--dx', Math.round((rnd() - .5) * 34) + 'px');
+    s.style.setProperty('--dy', Math.round((rnd() - .5) * 40) + 'px');
     s.style.setProperty('--d', (7 + rnd() * 8).toFixed(1) + 's');
     if (progress.flipped.includes(i)) s.classList.add('flipped');
     qmarksEl.appendChild(s);
@@ -156,6 +156,8 @@ function renderRing(animateLast) {
     eye.style.width = w + 'vmin';
     eye.style.transform = 'translate(-50%,-50%)';
     eye.style.setProperty('--d', (9 + rnd() * 7).toFixed(1) + 's');
+    eye.style.setProperty('--dx', Math.round((rnd() - .5) * 22) + 'px');
+    eye.style.setProperty('--dy', Math.round((rnd() - .5) * 26) + 'px');
     eye.insertAdjacentHTML('beforeend', eyeSVG('closed'));
     ringEl.appendChild(eye);
   }
