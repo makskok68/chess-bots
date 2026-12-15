@@ -52,15 +52,17 @@ Flask-приложение. Состояние всего:
 - **Ply/branch** — глубина перебора и ширина ветки. Часть философии, не трогать.
 - **Шахи не вырезаются** — ходы с шахом не попадают под risk-прунинг (в сортировке им добавляется
   +100000), поэтому not-hard и выше видят маты. При шахе на бота перебор защит идёт полностью.
-- **Двойной фильтр extra-hard** — сырой `LIMIT=4096` **плюс** нормировка рисков в 0..100
-  (`scale_risks`) с планкой `RISK_BAR=90`, взятая из `reserve_medium`. Отсекает самые
-  рискованные 10% ходов позиции.
+- **Риск-фильтр extra-hard** — сырой риск <= `RISK_CAP = LIMIT/4 = 1024`. Резервовская
+  относительная шкала (`scale_risks` 0..100 по min-max позиции, `RISK_BAR=90`) убрана:
+  она отсекала самый нервный ход в КАЖДОЙ позиции, даже когда все ходы объективно
+  безопасны. `scale_risks` теперь нормирует абсолютом (100 при риске = RISK_CAP) и
+  используется только как тай-брейк пула (тише = лучше при равной силе).
 
 ### C++-движок `c/extra-hard/`
 
 Единственный Extra Hard — бинарный, полный UCI: `uci` → `position fen` → `go movetime`
 → `bestmove` (сервер детектит handshake сам).
-DEPTH=7, BRANCH=7, LIMIT=4096, RISK_BAR=90, UNPRED_WEIGHT=15, TT, alpha-sharing,
+DEPTH=7, BRANCH=7, LIMIT=4096, RISK_CAP=1024, UNPRED_WEIGHT=15, TT, alpha-sharing,
 пул best-20. Видит и **тихие шахи** (`gives_check` в C++ дешёвый), поэтому не слеп
 к тихим шах-матам. Собирается `make`, ставится `make install` → `bpy/bb/extra-hard.bb`.
 Уровень `hard` прописан в `bb.json`. Сборка `-march=native`: бинарник, собранный на x86,
@@ -71,7 +73,8 @@ DEPTH=7, BRANCH=7, LIMIT=4096, RISK_BAR=90, UNPRED_WEIGHT=15, TT, alpha-sharing,
 Та же схема, что у extra-hard (полный UCI, TT, alpha-sharing, пул best-20,
 двойной риск-фильтр), но концепт из инициала: **rbranch = eval + strategy − risk**.
 
-- DEPTH=8, BRANCH=8, LIMIT=8192, RISK_BAR=92, UNPRED_WEIGHT=12.
+- DEPTH=8, BRANCH=8, LIMIT=8192, RISK_CAP=2048 (= LIMIT/4), UNPRED_WEIGHT=12.
+  Риски нормируются абсолютом от RISK_CAP, не min-max по позиции.
 - Оценка с PST-таблицами (пешки/конь по таблицам, остальным — центральный бонус).
   `eval_material` возвращает абсолют («белые-плюс»), знак сводится к perspective
   в листе — не перепутать со STM-relative, иначе половина листьев инвертируется.

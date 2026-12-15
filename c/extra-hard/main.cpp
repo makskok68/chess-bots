@@ -3,7 +3,7 @@
 // Философия выбора хода:
 //   * 7-ply alpha-beta, branch 7 (MVV-LVA + шахи никогда не вырезаются);
 //   * двойной риск-фильтр: сырой риск <= LIMIT (4096) и нормированный
-//     по позиции риск 0..100 <= RISK_BAR (90), как в резервном Medium;
+//     риск 0..100 нормируется абсолютом от RISK_CAP = LIMIT/4 (1024/2048);
 //   * непредсказуемость (UNPRED_WEIGHT) внутри score_risk;
 //   * пул лучших ходов в окне best-20, сортировка по риску, случайный
 //     выбор из верхней половины;
@@ -29,7 +29,7 @@ using namespace chess;
 namespace {
 
 constexpr int LIMIT         = 4096;
-constexpr int RISK_BAR      = 90;
+constexpr int RISK_CAP       = LIMIT / 4;  // абсолютный потолок риска: 1024 (EH) / 2048 (NI)
 constexpr int DEPTH         = 7;
 constexpr int BRANCH        = 7;
 constexpr int UNPRED_WEIGHT = 15;
@@ -196,18 +196,14 @@ int score_risk(Board& board, Move move) {
 }
 
 // 0 — самый спокойный ход позиции, 100 — самый рискованный
+// Риск нормируется абсолютом: 100 при сыром риске RISK_CAP (= LIMIT/4).
+// Резервовская относительная шкала (min-max по позиции) резала самый
+// нервный ход в КАЖДОЙ позиции, даже если он объективно безопасен.
 std::vector<int> scale_risks(const std::vector<int>& raws) {
-    int lo = raws[0], hi = raws[0];
-    for (int r : raws) {
-        lo = std::min(lo, r);
-        hi = std::max(hi, r);
-    }
-    if (hi == lo) return std::vector<int>(raws.size(), 0);
     std::vector<int> out;
     out.reserve(raws.size());
     for (int r : raws)
-        out.push_back(static_cast<int>(std::llround(
-            static_cast<double>(r - lo) * 100.0 / static_cast<double>(hi - lo))));
+        out.push_back(std::min(100, (r * 100 + RISK_CAP / 2) / RISK_CAP));
     return out;
 }
 
@@ -363,7 +359,7 @@ RootResult pick_one(Board& board, std::mt19937& rng, int depth) {
 
     std::vector<std::pair<Move, int>> allowed;  // move, norm risk
     for (int i = 0; i < ml.size(); ++i) {
-        if (raws[i] <= LIMIT && risks[i] <= RISK_BAR)
+        if (raws[i] <= RISK_CAP)
             allowed.emplace_back(ml[i], risks[i]);
     }
     if (allowed.empty()) {
