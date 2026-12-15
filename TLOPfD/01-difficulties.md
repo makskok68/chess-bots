@@ -1,7 +1,8 @@
 # Уровни сложности
 
-Порядок от самого слабого к самому сильному. Всё, что с 1-го по 8-й —
-уже существует; с 9-го по 13-й — план.
+Порядок от самого слабого к самому сильному. Всё, что с 1-го по 10-й —
+уже существует; с 11-го по 13-й — план. Отдельно живёт хоррор-бот
+**See** (уровень «¿¿¿»), вне лестницы.
 
 | № | Уровень | Статус | Где лежит |
 |---|---|---|---|
@@ -13,11 +14,12 @@
 | 6 | Hard | есть | `bpy/hard.bpy` (питон, 5 ply, branch 4) |
 | 7 | Extra Hard | есть | `bpy/bb/extra-hard.bb` (C++, UCI; исходники `c/extra-hard/`) |
 | 8 | Not Impossible | есть | `bpy/bb/not-impossible.bb` (C++, UCI; исходники `c/not-impossible/`) |
-| 9 | Impossible | **план** | будет на C/C++ |
-| 10 | Extra Impossible | **план** | будет на C/C++ |
+| 9 | Impossible | есть | `bpy/bb/impossible.bb` (C++, UCI; исходники `c/impossible/`) |
+| 10 | Extra Impossible | есть | `bpy/bb/extra-impossible.bb` (C++, UCI; исходники `c/extra-impossible/`) |
 | 11 | Slay | **план** | будет на C/C++ |
 | 12 | Slay Bitch | **план** | будет на C/C++ |
 | 13 | Rich Slay Bitch | **план** | будет на C/C++ |
+| — | See («¿¿¿») | есть | вне лестницы; `bpy/bb/see.bb`, исходники `c/see/`, фронт `html/chess/see*` |
 
 ## Примечания
 

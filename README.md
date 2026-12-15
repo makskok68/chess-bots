@@ -1,39 +1,79 @@
 # chess-bots
 
-Веб-шахматы с ботами: Flask-сервер + браузерный фронтенд, Python-боты разных
-уровней сложности, бинарные боты (`.bb`, включая Stockfish) и C++-боты на
-header-only библиотеке [Disservin/chess-library](https://github.com/Disservin/chess-library).
+Веб-шахматы с ботами: Flask-сервер + ванильный браузерный фронтенд, Python-боты
+низких уровней, C++ UCI-движки на header-only библиотеке
+[Disservin/chess-library](https://github.com/Disservin/chess-library) и Stockfish
+в роли «топа».
+
+Фирменная черта линейки — **система рисков**: отдельный от eval канал оценки
+опасности в сырых единицах (висячие фигуры, шахи, прогулки короля, повторения),
+который фильтрует пул кандидатов, участвует в тай-брейке и в формуле выбора
+хода. Risk — фундамент, eval — кровля. Отсюда и характеры ботов: жадные,
+трусливые, непредсказуемые.
 
 ## Структура
 
 ```
 app.py                  Flask-сервер: раздача html/, REST API, загрузка ботов
-html/                   Фронтенд (игра, список ботов, комментарии)
-bpy/                    Python-боты (*.bpy) + тестовая инфраструктура
-bpy/bb/                 Бинарные боты (.bb) и реестр bb.json
-bpy/bcpy/               Комментаторы (actions.json, sarcasm.json)
+html/                   Фронтенд: игра (chess/), список партий (func/)
+html/chess/see*.html    Хоррор-режим бота See («Быть увиденным»)
+bpy/                    Python-боты (*.bpy)
+bpy/bb/                 Бинарные боты (*.bb); реестр bb.json — кэш, вне git
+bpy/bcpy/               Комментаторы (dev, queen, rbc, ...)
 bpy/tests/              arena.py, server_match.py, testn_probe.py, отчёты
-c/                      Исходники C++-ботов (not-hard, not-impossible, test_not-hard)
-TLOPfD/                 Дорожная карта уровней сложности
+c/                      Исходники C++-движков + рабочие прототипы (not-hard, test_not-hard)
+TLOPfD/                 Дорожная карта уровней и объяснение «как всё устроено»
 ```
 
 ## Уровни сложности
 
-Полная таблица — в [`TLOPfD/01-difficulties.md`](TLOPfD/01-difficulties.md).
-Лестница из 13 уровней от `extra-easy` до `rich-slay-bitch`; уровни 1–8
-существуют, 9–13 в планах. Кратко:
+Полная таблица и концепты — в [`TLOPfD/01-difficulties.md`](TLOPfD/01-difficulties.md),
+устройство движков — в [`TLOPfD/02-how-everything-works.md`](TLOPfD/02-how-everything-works.md).
 
-| Уровень | Бот | Реализация |
-|---|---|---|
-| Extra Easy | `bpy/extra-easy.bpy` | Python, LIMIT 31 |
-| Easy | `bpy/easy.bpy` | Python, LIMIT 62 |
-| Medium | `bpy/medium.bpy` | Python, 1 ply |
-| Extra Medium | `bpy/extra-medium.bpy` | Python, 2 ply |
-| Not Hard | `bpy/not-hard.bpy` | Python, 3 ply |
-| Hard | `bpy/hard.bpy` | Python, 5 ply |
-| Extra Hard | `bpy/extra-hard.bpy` | Python, 7 ply |
-| Not Impossible | `bpy/bb/not-impossible.bb` | C++, исходники в `c/not-impossible/` |
-| Hard (top) | `bpy/bb/stockfish.bb` | UCI-бот, movetime 500 мс |
+| № | Уровень | Где лежит | Реализация |
+|---|---|---|---|
+| 1 | Extra Easy | `bpy/extra-easy.bpy` | Python, LIMIT 31 |
+| 2 | Easy | `bpy/easy.bpy` | Python, LIMIT 62 |
+| 3 | Medium | `bpy/medium.bpy` | Python, 1 ply |
+| 4 | Extra Medium | `bpy/extra-medium.bpy` | Python, 2 ply |
+| 5 | Not Hard | `bpy/not-hard.bpy` | Python, 3 ply |
+| 6 | Hard | `bpy/hard.bpy` | Python, 5 ply |
+| 7 | Extra Hard | `bpy/bb/extra-hard.bb` | C++ UCI, 7 ply, `c/extra-hard/` |
+| 8 | Not Impossible | `bpy/bb/not-impossible.bb` | C++ UCI, 8 ply, rbranch, `c/not-impossible/` |
+| 9 | Impossible | `bpy/bb/impossible.bb` | C++ UCI, планёрный поиск из 3 алгоритмов, `c/impossible/` |
+| 10 | Extra Impossible | `bpy/bb/extra-impossible.bb` | C++ UCI, планёрка + саб-оценщики этапов, `c/extra-impossible/` |
+| — | Hard (top) | `bpy/bb/stockfish.bb` | [Stockfish](https://stockfishchess.org/), UCI |
+| — | ¿¿¿ | `bpy/bb/see.bb` | C++ UCI + хоррор-фронт, `c/see/`, `html/chess/see*` |
+
+Выше Extra Hard всё на C/C++: бинарники в `bpy/bb/*.bb` (не в git — собираются
+локально, `-march=native`), исходники в `c/<имя>/` (в git). Из бинарников в git
+только `stockfish.bb`.
+
+## Архитектура: система рисков
+
+- **Оценка (eval)** — материал + PST + позиционные бонусы, абсолют («белые-плюс»).
+- **Риск** — отдельная скалярная метрика хода в тех же единицах: висячая
+  без защиты = полцены фигуры, шах, промоушен, прогулки короля в дебюте,
+  анти-шарканье (штраф за ходы, ведущие к виденным позициям).
+- **Выбор хода** — `rbranch = eval + strategy − risk`; пул лучших ходов
+  фильтруется по `RISK_CAP`, тай-брейк пула — по риску.
+- **Паритет глубин** — линия поиска всегда кончается полуходом противника,
+  чтобы рисковать «с открытыми глазами».
+
+## Архитектура: планёрный поиск (Impossible / Extra Impossible)
+
+Три независимых алгоритма-«личности»:
+
+1. **PvE — Построитель**: лёгкий, развивает фигуры, строит 6 веток по 4 ply.
+2. **PvP — Проверятель**: мощный (PST + риски), доводит лучшие 3 ветки до
+   полноценной глубины.
+3. **PvB — Brain/Избиратель**: перепроверяет, выбирает и **кеширует план**;
+   пока партия идёт по плану — играет плановые ходы мгновенно, при сюрпризе
+   противника вся цепочка пересобирается с текущего FEN.
+
+В Extra Impossible у каждого этапа добавлен саб-оценщик — статическая разметка
+безопасности позиций ветки (атакующие vs защитники, висяки), дешевле
+по-ply аудита.
 
 ## Формат ботов
 
@@ -48,19 +88,23 @@ def pick_move(fen: str) -> str:
     return "e2e4"        # ход в UCI
 ```
 
-**Бинарный бот** — исполняемый файл `bpy/bb/<имя>.bb`, зарегистрированный в
-`bpy/bb/bb.json` (имя, уровень, тип `executable` или `uci`, movetime, sha256).
-Сервер при загрузке прогоняет тестовый прогон (`BB_TEST_TIMEOUT`) и помечает
-статус в реестре.
+**Бинарный бот (UCI-движок)** — исполняемый файл `bpy/bb/<имя>.bb`,
+зарегистрированный в `bpy/bb/bb.json`. Уровень берётся по приоритету:
+запись в `bb.json` → ответ `id level` в UCI-handshake → `BB_DEFAULT_LEVELS`
+в `app.py`.
 
-**C++-бот** — папка в `c/<имя>/` с `main.cpp` и `chess.hpp`. Сборка:
+**C++-движок** — папка в `c/<имя>/` с `main.cpp` и `chess.hpp`. Сборка:
 
 ```bash
-cd c/not-hard
-make            # release-сборка по умолчанию (g++, -O3, LTO)
+cd c/impossible
+make            # сборка + установка в bpy/bb/ (g++, -O3, LTO, -march=native)
+make release    # переносимая сборка без -march=native (для чужих машин)
 make debug      # с ASan/UBSan
-make release    # переносимая, без -march=native
+make clean
 ```
+
+В песочнице/на CI движки чисто собираются дефолтным g++ с `-Wall -Wextra
+-Wpedantic` без ворнингов; код использует только стандартную библиотеку.
 
 ## Запуск сервера
 
@@ -85,7 +129,7 @@ python3 bpy/tests/server_match.py medium hard --games 8
 ## Credits
 
 - [chess-library (chess.hpp)](https://github.com/Disservin/chess-library) —
-  header-only шахматная логика для C++-ботов, © 2023 disservin, MIT License
+  header-only шахматная логика для C++-движков, © 2023 disservin, MIT License
   (v0.9.10, файл автогенерируемый — не редактировать руками).
 - [Stockfish](https://stockfishchess.org/) — движок, распространяемый как
   `bpy/bb/stockfish.bb` (уровень hard). Stockfish — GPL-3.0: бинарник
