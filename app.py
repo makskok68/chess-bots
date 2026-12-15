@@ -35,6 +35,7 @@ BB_DEFAULT_LEVELS = {
     "not-impossible.bb": "Impossible",
     "impossible.bb": "Impossible",
     "extra-impossible.bb": "Extra Impossible",
+    "bitch-slay.bb": "Bitch Slay",
     "slay.bb": "Slay",
     "see.bb": "¿¿¿",
 }
