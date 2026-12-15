@@ -5,10 +5,10 @@
 //   * PST-таблицы для пешек и коней, центральный бонус остальным фигурам;
 //   * strategy-компонент: взятия, шахи (+50), промоушен, мат — добавляется
 //     к силе хода на корне (в духе rbranch);
-//   * двойной риск-фильтр: сырой риск <= LIMIT (8192) и нормированный
-//     риск 0..100 нормируется абсолютом от RISK_CAP = LIMIT/4 (1024/2048);
-//   * нормированный риск слегка штрафует силу хода на корне (-risk/4),
-//     тихие ходы выигрывают равные по силе;
+//   * риск-фильтр: сырой риск <= RISK_CAP = LIMIT/4 (2048), риск живёт
+//     в сырых единицах (важность фигуры), без нормировки к 0..100;
+//   * сырой риск слегка штрафует силу хода на корне (-risk/4), тихие
+//     ходы выигрывают равные по силе;
 //   * 8-ply alpha-beta, branch 8 (MVV-LVA + шахи никогда не вырезаются);
 //   * непредсказуемость (UNPRED_WEIGHT) внутри score_risk;
 //   * пул лучших ходов в окне best-20, сортировка по риску, случайный
@@ -44,7 +44,7 @@ constexpr int MATE_SCORE    = 90'000;
 constexpr int POOL_WINDOW   = 20;
 constexpr int ALPHA_MARGIN  = 21;
 constexpr int CHECK_BONUS   = 50;
-constexpr int RISK_PENALTY  = 4;  // strength -= norm_risk / RISK_PENALTY
+constexpr int RISK_PENALTY  = 4;  // strength -= raw_risk / RISK_PENALTY
 
 Color opposite(Color c) { return c == Color::WHITE ? Color::BLACK : Color::WHITE; }
 
@@ -222,18 +222,6 @@ int score_risk(Board& board, Move move) {
     }
 
     return std::max(0, score);
-}
-
-// 0 — самый спокойный ход позиции, 100 — самый рискованный
-// Риск нормируется абсолютом: 100 при сыром риске RISK_CAP (= LIMIT/4).
-// Резервовская относительная шкала (min-max по позиции) резала самый
-// нервный ход в КАЖДОЙ позиции, даже если он объективно безопасен.
-std::vector<int> scale_risks(const std::vector<int>& raws) {
-    std::vector<int> out;
-    out.reserve(raws.size());
-    for (int r : raws)
-        out.push_back(std::min(100, (r * 100 + RISK_CAP / 2) / RISK_CAP));
-    return out;
 }
 
 // strategy-компонента из концепта: взятия, шах, промоушен, мат
@@ -433,12 +421,10 @@ RootResult pick_one(Board& board, std::mt19937& rng, int depth) {
     std::vector<int> raws;
     raws.reserve(ml.size());
     for (int i = 0; i < ml.size(); ++i) raws.push_back(score_risk(board, ml[i]));
-    std::vector<int> risks = scale_risks(raws);
-
-    std::vector<std::pair<Move, int>> allowed;  // move, norm risk
+    std::vector<std::pair<Move, int>> allowed;  // move, raw risk
     for (int i = 0; i < ml.size(); ++i) {
         if (raws[i] <= RISK_CAP)
-            allowed.emplace_back(ml[i], risks[i]);
+            allowed.emplace_back(ml[i], raws[i]);
     }
     if (allowed.empty()) {
         std::vector<int> idx(ml.size());
@@ -446,17 +432,17 @@ RootResult pick_one(Board& board, std::mt19937& rng, int depth) {
         std::stable_sort(idx.begin(), idx.end(),
                          [&](int a, int b) { return raws[a] < raws[b]; });
         int take = std::min<int>(5, static_cast<int>(idx.size()));
-        for (int i = 0; i < take; ++i) allowed.emplace_back(ml[idx[i]], risks[idx[i]]);
+        for (int i = 0; i < take; ++i) allowed.emplace_back(ml[idx[i]], raws[idx[i]]);
     }
 
-    struct Entry { Move m; int norm; int strength; };
+    struct Entry { Move m; int risk; int strength; };
     std::vector<Entry> scored;
     int best = -INF;
 
     std::unordered_map<std::uint64_t, int> path;  // повторы вдоль линии поиска
     path.emplace(board.hash(), 1);
 
-    for (const auto& [m, norm] : allowed) {
+    for (const auto& [m, risk] : allowed) {
         board.makeMove(m);
         int strength;
         if (is_checkmate_after(board)) {
@@ -474,7 +460,7 @@ RootResult pick_one(Board& board, std::mt19937& rng, int depth) {
 
         // rbranch = eval(поиск) + strategy - risk
         strength += strategy_bonus(board, m);
-        strength -= norm / RISK_PENALTY;
+        strength -= risk / RISK_PENALTY;
 
         // Анти-шарканье: ход плох, если ответом на него противник возвращает
         // партию в уже виденную позицию (двухплиевый цикл повторений).
@@ -495,7 +481,7 @@ RootResult pick_one(Board& board, std::mt19937& rng, int depth) {
             else strength -= worst_seen * REP_PENALTY;
         }
 
-        scored.push_back({m, norm, strength});
+        scored.push_back({m, risk, strength});
         if (strength > best) best = strength;
     }
 
@@ -505,7 +491,7 @@ RootResult pick_one(Board& board, std::mt19937& rng, int depth) {
     for (const auto& e : scored)
         if (e.strength >= best - POOL_WINDOW) top.push_back(e);
     std::stable_sort(top.begin(), top.end(),
-                     [](const Entry& a, const Entry& b) { return a.norm < b.norm; });
+                     [](const Entry& a, const Entry& b) { return a.risk < b.risk; });
     int pool = std::max(1, static_cast<int>(top.size()) / 2);
 
     std::uniform_int_distribution<int> dist(0, pool - 1);

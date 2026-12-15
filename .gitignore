@@ -8,6 +8,7 @@ chess_bot
 bpy/bb/bb.json
 bpy/bb/extra-hard.bb
 bpy/bb/not-impossible.bb
+bpy/bb/see.bb
 c/**/*.bb
 c/*/extra-hard
 c/*/not-impossible

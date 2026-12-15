@@ -3,8 +3,8 @@
 //
 // Философия выбора хода:
 //   * 7-ply alpha-beta, branch 7 (MVV-LVA + шахи никогда не вырезаются);
-//   * двойной риск-фильтр: сырой риск <= LIMIT (4096) и нормированный
-//     риск 0..100 нормируется абсолютом от RISK_CAP = LIMIT/4 (1024/2048);
+//   * риск-фильтр: сырой риск <= RISK_CAP = LIMIT/4 (1024/2048), риск
+//     живёт в сырых единицах (важность фигуры), без нормировки к 0..100;
 //   * непредсказуемость (UNPRED_WEIGHT) внутри score_risk;
 //   * пул лучших ходов в окне best-20, сортировка по риску, случайный
 //     выбор из верхней половины;
@@ -196,18 +196,6 @@ int score_risk(Board& board, Move move) {
     return std::max(0, score);
 }
 
-// 0 — самый спокойный ход позиции, 100 — самый рискованный
-// Риск нормируется абсолютом: 100 при сыром риске RISK_CAP (= LIMIT/4).
-// Резервовская относительная шкала (min-max по позиции) резала самый
-// нервный ход в КАЖДОЙ позиции, даже если он объективно безопасен.
-std::vector<int> scale_risks(const std::vector<int>& raws) {
-    std::vector<int> out;
-    out.reserve(raws.size());
-    for (int r : raws)
-        out.push_back(std::min(100, (r * 100 + RISK_CAP / 2) / RISK_CAP));
-    return out;
-}
-
 int mvv_lva(Board& board, Move m) {
     int s = 0;
     if (board.givesCheck(m) != CheckType::NO_CHECK) s += 100000;
@@ -356,12 +344,10 @@ RootResult pick_one(Board& board, std::mt19937& rng, int depth) {
     std::vector<int> raws;
     raws.reserve(ml.size());
     for (int i = 0; i < ml.size(); ++i) raws.push_back(score_risk(board, ml[i]));
-    std::vector<int> risks = scale_risks(raws);
-
-    std::vector<std::pair<Move, int>> allowed;  // move, norm risk
+    std::vector<std::pair<Move, int>> allowed;  // move, raw risk
     for (int i = 0; i < ml.size(); ++i) {
         if (raws[i] <= RISK_CAP)
-            allowed.emplace_back(ml[i], risks[i]);
+            allowed.emplace_back(ml[i], raws[i]);
     }
     if (allowed.empty()) {
         std::vector<int> idx(ml.size());
@@ -369,14 +355,14 @@ RootResult pick_one(Board& board, std::mt19937& rng, int depth) {
         std::stable_sort(idx.begin(), idx.end(),
                          [&](int a, int b) { return raws[a] < raws[b]; });
         int take = std::min<int>(5, static_cast<int>(idx.size()));
-        for (int i = 0; i < take; ++i) allowed.emplace_back(ml[idx[i]], risks[idx[i]]);
+        for (int i = 0; i < take; ++i) allowed.emplace_back(ml[idx[i]], raws[idx[i]]);
     }
 
-    struct Entry { Move m; int norm; int strength; };
+    struct Entry { Move m; int risk; int strength; };
     std::vector<Entry> scored;
     int best = -INF;
 
-    for (const auto& [m, norm] : allowed) {
+    for (const auto& [m, risk] : allowed) {
         board.makeMove(m);
         int strength;
         if (is_checkmate_after(board)) {
@@ -391,7 +377,7 @@ RootResult pick_one(Board& board, std::mt19937& rng, int depth) {
             }
         }
         board.unmakeMove(m);
-        scored.push_back({m, norm, strength});
+        scored.push_back({m, risk, strength});
         if (strength > best) best = strength;
     }
 
@@ -401,7 +387,7 @@ RootResult pick_one(Board& board, std::mt19937& rng, int depth) {
     for (const auto& e : scored)
         if (e.strength >= best - POOL_WINDOW) top.push_back(e);
     std::stable_sort(top.begin(), top.end(),
-                     [](const Entry& a, const Entry& b) { return a.norm < b.norm; });
+                     [](const Entry& a, const Entry& b) { return a.risk < b.risk; });
     int pool = std::max(1, static_cast<int>(top.size()) / 2);
 
     std::uniform_int_distribution<int> dist(0, pool - 1);
