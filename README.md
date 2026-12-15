@@ -121,7 +121,8 @@ def pick_move(fen: str) -> str:
 `hard` / `impossible` (Impossible, Not Impossible, Extra Impossible) /
 `slay` (Slay, Bitch Slay); See — `¿¿¿`.
 
-**C++-движок** — папка в `c/<имя>/` с `main.cpp` (или набором модулей) и
+**C++-движок** — папка в `c/<имя>/` с `main.cpp` (или набором модулей — у планёрных
+уровней это `core.cpp` + личности `pve/pvp/pvb` [+ `slay.cpp`], см. `core.hpp`) и
 `chess.hpp`. Сборка одного движка:
 
 ```bash

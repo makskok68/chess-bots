@@ -5,7 +5,7 @@ CXXFLAGS ?= -std=c++17 -O3 -march=native -flto -Wall -Wextra -Wpedantic
 LDFLAGS  ?= -flto
 
 TARGET   := impossible
-SRC      := main.cpp
+SRC      := core.cpp pve.cpp pvp.cpp pvb.cpp main.cpp
 OBJ      := $(SRC:.cpp=.o)
 DEP      := $(OBJ:.o=.d)
 
