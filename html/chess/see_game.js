@@ -1,9 +1,13 @@
 /* ================== See: её доска ==================
-   Армия мертва, ферзь — последняя. Пешка вылезает из-под доски
-   и догоняет. Глаз смотрит с одной клетки, вокруг него красное,
-   и красное не двигается за пешкой. Попытаться остановить пешку
-   может только ферзь — и это выбор игрока: за это выкидывает
-   в начальное меню. Доска показывается один раз. */
+   Армия мертва, ферзь — последняя. Ты ходишь сама, обычные шахматные
+   ходы (1 клетка куда угодно + 2 вперёд), но пешка вылезает сзади
+   и догоняет — по-шахматному: бьёт по диагонали, если ты сама
+   встанешь под бой, и ждёт, если ты у неё на пути. Цензура-глаз
+   стоит на клетке, раз в три хода спускается ниже и подлагивает;
+   красное кольцо вокруг её исходной клетки неподвижно и за ней
+   не ходит. Попытаться остановить пешку может только ферзь —
+   и это выбор игрока: за это выкидывает в начальное меню.
+   Доска показывается один раз. */
 
 const SEE_URL = '/chess/see.html';
 const MENU_URL = '/';
@@ -24,11 +28,12 @@ const GLYPH = {
   Q: { w: '♕' }, R: { w: '♖' }, B: { w: '♗' },
   N: { w: '♘' }, P: { w: '♙' }
 };
+const FILES = 'abcdefgh';
 
-const EYE_SQ = 35;                                   // d5
-const RED_SQS = new Set([26, 27, 28, 34, 36, 42, 43, 44]);
+const RED_SQS = new Set([26, 27, 28, 34, 36, 42, 43, 44]);   // кольцо вокруг d5, неподвижно
+let eyeSq = 35;                                              // d5, цензура спускается
 const CORPSES = { 8: 'R', 15: 'B', 10: 'N', 13: 'N', 16: 'B', 23: 'R', 25: 'P', 30: 'P' };
-const Q_START = 4;                                   // e1
+const Q_START = 4;                                           // e1
 
 let queenIdx = Q_START;
 let pawn = null;          // { r, c }
@@ -86,28 +91,28 @@ function playCapture() {
 function queenTargets(from) {
   const r = from >> 3, c = from & 7;
   const steps = [
-    [1, 0], [1, 1], [1, -1],           // вперёд (на 1 и на 2 прямо — ниже)
+    [1, 0], [1, 1], [1, -1],
     [0, 1], [0, -1],
     [-1, 0], [-1, 1], [-1, -1],
-    [2, 0]                             // хоррор: две клетки вперёд
+    [2, 0]
   ];
   const out = [];
   for (const [dr, dc] of steps) {
     const nr = r + dr, nc = c + dc;
     if (!ok(nr, nc)) continue;
     const i = nr * 8 + nc;
-    if (i === EYE_SQ || RED_SQS.has(i)) continue;
+    if (i === eyeSq || RED_SQS.has(i)) continue;
     if (pawn && i === pawn.r * 8 + pawn.c) continue;
     out.push(i);
   }
   return out;
 }
 
-/* ---------- пешка ---------- */
+/* ---------- пешка: ходит как пешка ---------- */
 function spawnPawn(fromSq) {
   let r = fromSq >> 3, c = fromSq & 7;
   const qr = queenIdx >> 3, qc = queenIdx & 7;
-  if (Math.abs(r - qr) === 1 && Math.abs(c - qc) === 1) r -= 1;   // не впритык по диагонали
+  if (Math.abs(r - qr) === 1 && Math.abs(c - qc) === 1) r -= 1;
   pawn = { r, c };
   chip('не оглядывайся');
 }
@@ -115,12 +120,47 @@ function spawnPawn(fromSq) {
 function pawnStep() {
   if (!pawn || ended) return;
   const qr = queenIdx >> 3, qc = queenIdx & 7;
-  if (pawn.c !== qc) pawn.c += Math.sign(qc - pawn.c);
-  pawn.r = Math.min(7, pawn.r + (qr === 7 ? 2 : 1));              // у стены — рывок
-  playTone(96, .22, { type: 'triangle', gain: .06, slide: -30 });
-  if (pawn.r === qr && pawn.c === qc) { render(); caught(); return; }
+  const pr = pawn.r, pc = pawn.c;
+
+  if (qr === pr + 1 && Math.abs(qc - pc) === 1) {          // взятие по диагонали
+    pawn = { r: qr, c: qc };
+    render();
+    caught();
+    return;
+  }
+
+  const fwdR = pr + 1, fwdSq = fwdR * 8 + pc;
+  let moved = false;
+  if (fwdR <= 7 && fwdSq !== queenIdx && fwdSq !== eyeSq && !RED_SQS.has(fwdSq)) {
+    pawn = { r: fwdR, c: pc };                             // шаг вперёд
+    moved = true;
+  } else if (pc !== qc) {                                  // поджим колонки
+    const nc = pc + Math.sign(qc - pc);
+    const nsq = pr * 8 + nc;
+    if (nsq !== eyeSq && !RED_SQS.has(nsq)) {
+      pawn = { r: pr, c: nc };
+      moved = true;
+      if (nsq === queenIdx) { render(); caught(); return; }
+    }
+  }
+
+  if (moved) {
+    playTone(96, .22, { type: 'triangle', gain: .06, slide: -30 });
+  } else {
+    chip('она ждёт');                                      // упёрлась в ферзя — пешка ждёт
+  }
   render();
-  if (Math.abs(pawn.r - qr) === 1 && Math.abs(pawn.c - qc) === 1) chip('она рядом');
+}
+
+/* ---------- цензура: раз в три хода спускается ---------- */
+function censorStep() {
+  const r = (eyeSq >> 3) - 1;
+  if (r < 0) return;
+  const next = r * 8 + (eyeSq & 7);
+  if (pawn && next === pawn.r * 8 + pawn.c) return;
+  eyeSq = next;
+  render();
+  if (eyeSq === queenIdx) caught();
 }
 
 /* ---------- конец ---------- */
@@ -164,7 +204,7 @@ function render() {
       sq.className = 'sq ' + ((row + col) % 2 ? 'sq--light' : 'sq--dark');
       sq.dataset.i = i;
       if (RED_SQS.has(i)) sq.classList.add('sq--red');
-      if (i === EYE_SQ) {
+      if (i === eyeSq) {
         sq.classList.add('sq--eye');
         sq.insertAdjacentHTML('beforeend', EYE_SVG);
       }
@@ -189,6 +229,18 @@ function render() {
       }
       if (i === selected) sq.classList.add('is-sel');
       if (targets.has(i)) sq.classList.add('is-move');
+      if (row === 0) {
+        const c = document.createElement('span');
+        c.className = 'sq__coord sq__coord--file';
+        c.textContent = FILES[col];
+        sq.appendChild(c);
+      }
+      if (col === 7) {
+        const c = document.createElement('span');
+        c.className = 'sq__coord sq__coord--rank';
+        c.textContent = row + 1;
+        sq.appendChild(c);
+      }
       boardEl.appendChild(sq);
     }
   }
@@ -222,11 +274,8 @@ boardEl.addEventListener('click', e => {
 
   if (i === pawnSq) { attack(); return; }                 // попытка остановить — вон из меню
 
-  if (pawn && Math.abs((pawn.r) - (queenIdx >> 3)) === 1 &&
-      Math.abs(pawn.c - (queenIdx & 7)) === 1) { caught(); return; }   // она уже здесь
-
-  if (i === EYE_SQ || RED_SQS.has(i)) {
-    if (selected !== -1) { caught(); return; }            // шаг в красное — увидена
+  if (i === eyeSq || RED_SQS.has(i)) {
+    if (selected !== -1) { caught(); return; }            // шаг в красное / к цензуре — увидена
     return;
   }
 
@@ -243,12 +292,14 @@ boardEl.addEventListener('click', e => {
       if (ply === 1) spawnPawn(fromSq);
       else pawnStep();
       if (!ended) {
-        busy = false;
-        legal = queenTargets(queenIdx);
-        if (!legal.length) { caught(); return; }          // бежать некуда
-        if (!pawn) chip('беги');
-        else if (!chipEl.hidden && chipEl.textContent === '· · ·') chip('беги');
-        render();
+        if (ply % 3 === 0) censorStep();
+        if (!ended) {
+          busy = false;
+          legal = queenTargets(queenIdx);
+          if (!legal.length) { caught(); return; }        // ходов нет — она забрала
+          if (chipEl.hidden || chipEl.textContent === '· · ·') chip('беги');
+          render();
+        }
       }
     }, 480);
     return;
@@ -273,7 +324,7 @@ function mulberry32(a) {
   return function () {
     a |= 0; a = a + 0x6D2B79F5 | 0;
     let t = Math.imul(a ^ a >>> 15, 1 | a);
-    t = Math.imul(a ^ a >>> 7, 61 | a) | 0;
+    t = Math.imul(t ^ t >>> 7, 61 | a) | 0;
     t = t + 0x6D2B79F5 | 0;
     let x = Math.imul(t ^ t >>> 13, 127);
     x = x + 0x6D2B79F5 | 0;

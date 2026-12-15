@@ -64,10 +64,13 @@ html, body {
   align-self: center;
 }
 .board {
-  --sq: min(11.2vw, 54px);
+  --sq: min(calc((100vw - 32px) / 8), 64px);
   display: grid;
   grid-template-columns: repeat(8, var(--sq));
-  grid-auto-rows: var(--sq);
+  grid-template-rows: repeat(8, var(--sq));
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 1px 2px rgba(0,0,0,.3), 0 2px 6px 2px rgba(0,0,0,.15), 0 0 44px rgba(0,0,0,.65);
   outline: 1px solid #232329;
   user-select: none;
   transition: opacity .5s ease, filter .5s ease;
@@ -78,16 +81,27 @@ html, body {
   position: relative;
   display: grid;
   place-items: center;
-  font-size: calc(var(--sq) * .78);
+  font-size: calc(var(--sq) * .82);
   line-height: 1;
-  cursor: default;
+  font-family: "Noto Sans Symbols 2", "Segoe UI Symbol", "DejaVu Sans", sans-serif;
+  cursor: pointer;
 }
 .sq--dark { background: #101014; }
 .sq--light { background: #17171c; }
 
 .sq .pc { pointer-events: none; }
-.pc--w { color: #eceae6; text-shadow: 0 2px 6px rgba(0,0,0,.7); }
-.pc--b { color: #808089; text-shadow: 0 2px 6px rgba(0,0,0,.7); }
+.pc--w { color: #eceae6; text-shadow: 0 2px 6px rgba(0,0,0,.7), 0 0 12px rgba(255,255,255,.16); }
+.pc--b { color: #6f6f79; text-shadow: 0 2px 6px rgba(0,0,0,.7); }
+
+.sq__coord {
+  position: absolute;
+  font-size: calc(var(--sq) * .2);
+  color: rgba(255,255,255,.22);
+  line-height: 1;
+  pointer-events: none;
+}
+.sq__coord--file { right: 5%; bottom: 3%; }
+.sq__coord--rank { left: 5%; top: 3%; }
 
 .sq.is-sel { box-shadow: inset 0 0 0 2px rgba(255,255,255,.45); }
 .sq.is-move::after {
