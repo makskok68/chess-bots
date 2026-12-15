@@ -9,7 +9,9 @@ bpy/bb/bb.json
 bpy/bb/extra-hard.bb
 bpy/bb/not-impossible.bb
 bpy/bb/see.bb
+bpy/bb/impossible.bb
 c/**/*.bb
 c/*/extra-hard
 c/*/not-impossible
 c/see/see
+c/impossible/impossible
