@@ -109,7 +109,7 @@ int main() {
 
         if (cmd == "uci") {
             std::cout << "id name Bitch Slay\n";
-            std::cout << "id level Bitch Slay\n";
+            std::cout << "id level slay\n";
             std::cout << "id author makskok68\n";
             std::cout << "uciok\n" << std::flush;
         } else if (cmd == "isready") {
