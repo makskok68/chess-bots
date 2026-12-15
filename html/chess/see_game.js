@@ -11,7 +11,7 @@
 
 const SEE_URL = '/chess/see.html';
 const MENU_URL = '/';
-const CHASE_KEY = 'see.chase.done';
+const CHASE_KEY = 'see.chase.done.v2';
 
 const IS_DEV = new URLSearchParams(location.search).get('dev') === '1';
 document.body.dataset.mode = IS_DEV ? 'dev' : 'norm';
