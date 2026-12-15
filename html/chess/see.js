@@ -281,6 +281,7 @@ async function finishRitual() {
     beSeenBtn.classList.add('is-gone');
     setTimeout(finale, 1100);
   } else {
+    setTimeout(() => { beSeenBtn.classList.remove('is-gone'); }, 700);
     setTimeout(() => { busy = false; }, 800);
   }
 }
