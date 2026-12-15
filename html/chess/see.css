@@ -82,7 +82,7 @@ html, body {
   left: 50%; bottom: 9%;
   transform: translateX(-50%);
   background: transparent;
-  border: 1px solid rgba(255,255,255,.22);
+  border: none;
   color: rgba(255,255,255,.72);
   font-family: inherit;
   font-size: .95rem;
@@ -90,14 +90,20 @@ html, body {
   padding: 13px 30px 13px 34px;
   border-radius: 999px;
   cursor: pointer;
-  transition: border-color .3s, color .3s, text-shadow .3s, opacity .6s;
+  animation: seendrift 11s ease-in-out infinite alternate,
+             seenglow 6s ease-in-out infinite alternate;
+  transition: color .3s, opacity .6s;
 }
-.be-seen:hover {
-  border-color: rgba(255,255,255,.5);
-  color: #fff;
-  text-shadow: 0 0 12px rgba(255,255,255,.45);
-}
+.be-seen:hover { color: #fff; }
 .be-seen.is-gone { opacity: 0; pointer-events: none; }
+@keyframes seendrift {
+  from { transform: translateX(-50%) translate(0, 0); }
+  to   { transform: translateX(-50%) translate(var(--dx, 7px), var(--dy, -9px)); }
+}
+@keyframes seenglow {
+  from { text-shadow: 0 0 6px rgba(255,255,255,.22); }
+  to   { text-shadow: 0 0 16px rgba(255,255,255,.55); }
+}
 
 .see-count {
   position: absolute;
