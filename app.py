@@ -34,6 +34,7 @@ BB_DEFAULT_LEVELS = {
     "extra-hard.bb": "hard",
     "not-impossible.bb": "Impossible",
     "impossible.bb": "Impossible",
+    "extra-impossible.bb": "Extra Impossible",
     "see.bb": "¿¿¿",
 }
 START_FEN = chess.STARTING_FEN

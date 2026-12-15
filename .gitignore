@@ -10,8 +10,10 @@ bpy/bb/extra-hard.bb
 bpy/bb/not-impossible.bb
 bpy/bb/see.bb
 bpy/bb/impossible.bb
+bpy/bb/extra-impossible.bb
 c/**/*.bb
 c/*/extra-hard
 c/*/not-impossible
 c/see/see
 c/impossible/impossible
+c/extra-impossible/extra-impossible
