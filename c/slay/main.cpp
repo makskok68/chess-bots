@@ -1094,7 +1094,7 @@ int main() {
 
         if (cmd == "uci") {
             std::cout << "id name Slay\n";
-            std::cout << "id level Slay\n";
+            std::cout << "id level slay\n";
             std::cout << "id author makskok68\n";
             std::cout << "option name Personality type string default auto"
                       << " var auto var slay var ei\n";
