@@ -35,8 +35,33 @@ RootResult go(Board& board, std::mt19937& rng, long long movetime_ms, int max_de
             }
         }
         if (best_line) {
+            const std::string chosen = best_move;
+            const std::uint64_t here = board.hash();
+            bool stale = false;
+            for (const auto& line : g_pool)
+                if (!line.next.count(here)) { stale = true; break; }
+            if (stale && movetime_ms >= 300) {
+                // Несвежие ветки тихо перегенерируются, пока живые играют:
+                // "планы на все случаи жизни". Бюджет — половина movetime,
+                // снаружи это выглядит как обычный плановый ход.
+                std::vector<PlanLine> kept;
+                kept.reserve(g_pool.size());
+                for (auto& line : g_pool)
+                    if (line.next.count(here)) kept.push_back(std::move(line));
+                g_pool.clear();
+                PoolResult p = build_pool(board, movetime_ms / 2);
+                for (auto& line : p.lines) {
+                    if (static_cast<int>(kept.size()) >= PLAN_POOL) break;
+                    if (!line.next.count(here)) continue;
+                    bool dup = false;
+                    for (const auto& k : kept)
+                        if (k.next.at(here) == line.next.at(here)) { dup = true; break; }
+                    if (!dup) kept.push_back(std::move(line));
+                }
+                g_pool = std::move(kept);
+            }
             std::cout << "info depth 0 score cp 0 time 0\n";
-            return {best_move, 0};
+            return {chosen, 0};
         }
         // Ни одна ветка не покрывает игру — пул в мусорку, Параноик пересоберёт.
         g_pool.clear();
