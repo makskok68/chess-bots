@@ -2,9 +2,11 @@
 //
 // Планёрный поиск из трёх алгоритмов (связка PvE/PvP, автор makskok68):
 //   1. Построитель (лёгкий, только развитие): 6 веток из развивающих
-//      ходов, за белых 4-ply, за чёрных 5-ply;
+//      ходов, 4 ply от корня — линия всегда кончается ходом противника
+//      (полная линия за чёрных — 5 ply в счёте игры, с уже сыгранным
+//      ходом белых);
 //   2. Проверятель (мощный): лучшие 3 ветки углубляются ещё на столько же
-//      ply (итого 8/10) с полноценной оценкой — PST + система рисков;
+//      ply (итого 8) с полноценной оценкой — PST + система рисков;
 //   3. Избиратель (самый важный): быстрый мат приоритетнее медленного,
 //      затем лучшая позиция; выбранную ветку он не принимает на веру,
 //      а перепроверяет полноценным поиском и кеширует как план.
@@ -41,7 +43,7 @@ namespace {
 
 constexpr int LIMIT         = 8192;
 constexpr int RISK_CAP       = LIMIT / 4;  // абсолютный потолок риска
-constexpr int DEPTH         = 9;
+constexpr int DEPTH         = 10;  // чётная: линия всегда кончается ходом противника
 constexpr int BRANCH        = 8;
 constexpr int UNPRED_WEIGHT = 12;
 constexpr int INF           = 1'000'000'000;
@@ -222,7 +224,15 @@ int score_risk(Board& board, Move move) {
     if (piece.type() == PieceType::QUEEN && board.fullMoveNumber() < 8) score += 3;
 
     std::string u = uci::moveToUci(move);
-    if (u == "e1g1" || u == "e1c1" || u == "e8g8" || u == "e8c8") score -= 3;
+    bool castle = (u == "e1g1" || u == "e1c1" || u == "e8g8" || u == "e8c8");
+    if (castle) score -= 3;
+
+    // Прогулки короля в дебюте — большой риск (рокировка не считается):
+    // у eval нет PST короля, поиск NI-наследия сам тащит короля на d2
+    // на мелких глубинах; 1000 сырых = -250cp после /4, из пула выбивает.
+    if (piece.type() == PieceType::KING && !castle
+        && board.fullMoveNumber() <= OPENING_MAX_MOVE)
+        score += 1000;
 
     if (is_center(move.to())) score -= 1;
 
@@ -601,8 +611,10 @@ Plan build_plan(Board& board, long long movetime_ms) {
     if (ml.empty()) return plan;
 
     // --- Алгоритм 1, Построитель: 6 веток из развивающих ходов ---
-    // За белых 4-ply, за чёрных 5-ply.
-    const int dev_depth = (us == Color::WHITE) ? 4 : 5;
+    // Глубина 4 ply от корня для обоих цветов: линия всегда кончается
+    // ходом противника (за белых б-ч-б-ч, за чёрных ч-б-ч-б; полная линия
+    // за чёрных — 5 ply в счёте игры, вместе с уже сыгранным ходом белых).
+    const int dev_depth = 4;
 
     std::vector<std::pair<Move, int>> cands;  // ход, сырой риск
     for (int i = 0; i < ml.size(); ++i) {
@@ -627,7 +639,7 @@ Plan build_plan(Board& board, long long movetime_ms) {
         branches.erase(branches.begin() + DEV_BRANCH, branches.end());
 
     // --- Алгоритм 2, Проверятель: лучшие 3 ветки углубляются ещё на
-    // столько же ply (итого 8/10), итеративно, с защитой по времени ---
+    // столько же ply (итого 8), итеративно, с защитой по времени ---
     const int n = std::min<int>(DEV_FINAL, static_cast<int>(branches.size()));
     for (int i = 0; i < n; ++i) {
         for (int d = dev_depth + 1; d <= 2 * dev_depth; ++d) {
