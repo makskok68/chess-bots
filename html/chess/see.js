@@ -320,6 +320,25 @@ function ritualClick() {
   }
 }
 
+/* ---------- глюки кнопки ---------- */
+const beSeenTxt = document.querySelector('.be-seen__txt');
+function scheduleGlitch() {
+  setTimeout(() => {
+    if (beSeenTxt && !busy && !beSeenBtn.classList.contains('is-gone')) {
+      beSeenTxt.classList.add('glitching');
+      setTimeout(() => beSeenTxt.classList.remove('glitching'), 380);
+      if (Math.random() < .3) {
+        setTimeout(() => {
+          beSeenTxt.classList.add('glitching');
+          setTimeout(() => beSeenTxt.classList.remove('glitching'), 380);
+        }, 550);
+      }
+    }
+    scheduleGlitch();
+  }, 3500 + Math.random() * 6000);
+}
+scheduleGlitch();
+
 /* ---------- события ---------- */
 beSeenBtn.addEventListener('click', startRitual);
 rBoardEl.addEventListener('click', ritualClick);

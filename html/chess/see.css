@@ -104,6 +104,18 @@ html, body {
   from { text-shadow: 0 0 6px rgba(255,255,255,.22); }
   to   { text-shadow: 0 0 16px rgba(255,255,255,.55); }
 }
+.be-seen__txt { display: inline-block; }
+.be-seen__txt.glitching {
+  animation: txtglitch .34s steps(1, end) 1;
+}
+@keyframes txtglitch {
+  0%   { transform: translate(0, 0); opacity: 1; }
+  18%  { transform: translate(-2px, 1px); opacity: .5; text-shadow: 0 0 14px rgba(255,255,255,.85); }
+  36%  { transform: translate(1px, -1px); opacity: 1; }
+  54%  { transform: translate(-1px, 0) skewX(-5deg); opacity: .3; }
+  72%  { transform: translate(2px, 0); opacity: .85; text-shadow: none; }
+  100% { transform: translate(0, 0); opacity: 1; }
+}
 
 .see-count {
   position: absolute;
