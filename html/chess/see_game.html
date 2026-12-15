@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="/chess/see_game.css">
 </head>
 <body data-mode="norm">
+<div class="qmarks" id="qmarks" aria-hidden="true"></div>
 <main class="sgame">
   <header class="sgame__top">
     <a class="sgame__back" href="/" aria-label="В меню">
@@ -19,7 +20,7 @@
     </div>
   </header>
 
-  <p class="sgame__flavor">Истинная королева бессильна. Её счета заблокировали :(</p>
+  <p class="sgame__flavor">Она уже съела слона. И обе ладьи. И коней. И пешек. Осталась только ты.</p>
 
   <div class="board-wrap">
     <span class="board-mark" aria-hidden="true"></span>
@@ -28,11 +29,6 @@
 
   <div class="turn-chip" id="chip" hidden></div>
 </main>
-
-<div class="bubble" id="bubble" hidden>
-  <span class="bubble__av" aria-hidden="true"></span>
-  <span class="bubble__text" id="bubbleText"></span>
-</div>
 
 <div class="blackout" id="blackout"></div>
 <script src="/chess/see_game.js"></script>

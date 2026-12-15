@@ -1,109 +1,44 @@
-/* ================== See: партия K+Q против K ==================
-   Первая версия: вместо полноценного бота — загнанный в угол король.
-   Комментатор-дев молчит всю партию. Мат игрока → реплика → глаз. */
+/* ================== See: её доска ==================
+   Армия мертва, ферзь — последняя. Пешка вылезает из-под доски
+   и догоняет. Глаз смотрит с одной клетки, вокруг него красное,
+   и красное не двигается за пешкой. Попытаться остановить пешку
+   может только ферзь — и это выбор игрока: за это выкидывает
+   в начальное меню. Доска показывается один раз. */
 
-const RICK = 'https://youtu.be/dQw4w9WgXcQ?si=wYqog8_d1VyuWGlW';
 const SEE_URL = '/chess/see.html';
-
-const boardEl = document.getElementById('board');
-const chipEl = document.getElementById('chip');
-const bubbleEl = document.getElementById('bubble');
-const bubbleAvEl = bubbleEl.querySelector('.bubble__av');
-const bubbleTextEl = document.getElementById('bubbleText');
-const blackoutEl = document.getElementById('blackout');
+const MENU_URL = '/';
+const CHASE_KEY = 'see.chase.done';
 
 const IS_DEV = new URLSearchParams(location.search).get('dev') === '1';
 document.body.dataset.mode = IS_DEV ? 'dev' : 'norm';
-
-/* ---------- мини-шахматы: K+Q против K ---------- */
-/* индекс = row*8+col, row 0 — первая горизонталь (a1), белые снизу */
-const GLYPH = { K: { w: '♔', b: '♚' }, Q: { w: '♕', b: '♛' } };
-
-function startBoard() {
-  const bd = new Array(64).fill(null);
-  bd[0 * 8 + 4] = { c: 'w', t: 'K' };   // Ke1
-  bd[1 * 8 + 0] = { c: 'w', t: 'Q' };   // Qa2
-  bd[7 * 8 + 7] = { c: 'b', t: 'K' };   // Kh8
-  return bd;
+if (!IS_DEV && localStorage.getItem(CHASE_KEY)) {
+  location.replace(SEE_URL);
 }
 
-let bd = startBoard();
+const boardEl = document.getElementById('board');
+const chipEl = document.getElementById('chip');
+const blackoutEl = document.getElementById('blackout');
+
+/* индекс = row*8+col, row 0 — первая горизонталь (a1), вперёд = к 8-й */
+const GLYPH = {
+  Q: { w: '♕' }, R: { w: '♖' }, B: { w: '♗' },
+  N: { w: '♘' }, P: { w: '♙' }
+};
+
+const EYE_SQ = 35;                                   // d5
+const RED_SQS = new Set([26, 27, 28, 34, 36, 42, 43, 44]);
+const CORPSES = { 8: 'R', 15: 'B', 10: 'N', 13: 'N', 16: 'B', 23: 'R', 25: 'P', 30: 'P' };
+const Q_START = 4;                                   // e1
+
+let queenIdx = Q_START;
+let pawn = null;          // { r, c }
+let ply = 0;
 let selected = -1;
 let legal = [];
 let busy = false;
+let ended = false;
 
-const DIRS = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
 const ok = (r, c) => r >= 0 && r < 8 && c >= 0 && c < 8;
-const cheb = (a, b) => Math.max(Math.abs((a >> 3) - (b >> 3)), Math.abs((a & 7) - (b & 7)));
-
-function findKing(b, color) {
-  for (let i = 0; i < 64; i++) {
-    const p = b[i];
-    if (p && p.c === color && p.t === 'K') return i;
-  }
-  return -1;
-}
-
-function attacked(b, sq, by) {
-  const r = sq >> 3, c = sq & 7;
-  for (const [dr, dc] of DIRS) {                      // чужой король
-    const kr = r + dr, kc = c + dc;
-    if (!ok(kr, kc)) continue;
-    const p = b[kr * 8 + kc];
-    if (p && p.c === by && p.t === 'K') return true;
-  }
-  for (const [dr, dc] of DIRS) {                      // чужой ферзь по лучам
-    let kr = r + dr, kc = c + dc;
-    while (ok(kr, kc)) {
-      const p = b[kr * 8 + kc];
-      if (p) {
-        if (p.c === by && p.t === 'Q') return true;
-        break;
-      }
-      kr += dr; kc += dc;
-    }
-  }
-  return false;
-}
-
-function applyMove(b, m) {
-  const nb = b.slice();
-  nb[m.to] = nb[m.from];
-  nb[m.from] = null;
-  return nb;
-}
-
-function legalMoves(b, side) {
-  const out = [];
-  for (let i = 0; i < 64; i++) {
-    const p = b[i];
-    if (!p || p.c !== side) continue;
-    const r = i >> 3, c = i & 7;
-    const steps = [];
-    if (p.t === 'K') {
-      for (const [dr, dc] of DIRS) {
-        const nr = r + dr, nc = c + dc;
-        if (ok(nr, nc)) steps.push(nr * 8 + nc);
-      }
-    } else {
-      for (const [dr, dc] of DIRS) {
-        let nr = r + dr, nc = c + dc;
-        while (ok(nr, nc)) {
-          steps.push(nr * 8 + nc);
-          if (b[nr * 8 + nc]) break;
-          nr += dr; nc += dc;
-        }
-      }
-    }
-    for (const to of steps) {
-      const t = b[to];
-      if (t && t.c === side) continue;
-      const nb = applyMove(b, { from: i, to });
-      if (!attacked(nb, findKing(nb, side), side === 'w' ? 'b' : 'w')) out.push({ from: i, to });
-    }
-  }
-  return out;
-}
 
 /* ---------- звук ---------- */
 let audioCtx = null;
@@ -147,25 +82,113 @@ function playCapture() {
   playTone(170, .16, { type: 'triangle', gain: .28, slide: -90 });
 }
 
+/* ---------- ходы ферзя: обычная механика + две клетки вперёд ---------- */
+function queenTargets(from) {
+  const r = from >> 3, c = from & 7;
+  const steps = [
+    [1, 0], [1, 1], [1, -1],           // вперёд (на 1 и на 2 прямо — ниже)
+    [0, 1], [0, -1],
+    [-1, 0], [-1, 1], [-1, -1],
+    [2, 0]                             // хоррор: две клетки вперёд
+  ];
+  const out = [];
+  for (const [dr, dc] of steps) {
+    const nr = r + dr, nc = c + dc;
+    if (!ok(nr, nc)) continue;
+    const i = nr * 8 + nc;
+    if (i === EYE_SQ || RED_SQS.has(i)) continue;
+    if (pawn && i === pawn.r * 8 + pawn.c) continue;
+    out.push(i);
+  }
+  return out;
+}
+
+/* ---------- пешка ---------- */
+function spawnPawn(fromSq) {
+  let r = fromSq >> 3, c = fromSq & 7;
+  const qr = queenIdx >> 3, qc = queenIdx & 7;
+  if (Math.abs(r - qr) === 1 && Math.abs(c - qc) === 1) r -= 1;   // не впритык по диагонали
+  pawn = { r, c };
+  chip('не оглядывайся');
+}
+
+function pawnStep() {
+  if (!pawn || ended) return;
+  const qr = queenIdx >> 3, qc = queenIdx & 7;
+  if (pawn.c !== qc) pawn.c += Math.sign(qc - pawn.c);
+  pawn.r = Math.min(7, pawn.r + (qr === 7 ? 2 : 1));              // у стены — рывок
+  playTone(96, .22, { type: 'triangle', gain: .06, slide: -30 });
+  if (pawn.r === qr && pawn.c === qc) { render(); caught(); return; }
+  render();
+  if (Math.abs(pawn.r - qr) === 1 && Math.abs(pawn.c - qc) === 1) chip('она рядом');
+}
+
+/* ---------- конец ---------- */
+async function caught() {
+  if (ended) return;
+  ended = true;
+  busy = true;
+  chip('');
+  await blackout(true, 420);
+  playCapture();
+  await new Promise(res => setTimeout(res, 1900));
+  localStorage.setItem(CHASE_KEY, '1');
+  location.href = SEE_URL;
+}
+
+function attack() {
+  if (ended) return;
+  ended = true;
+  busy = true;
+  location.href = MENU_URL;
+}
+
+function blackout(on, ms) {
+  blackoutEl.classList.toggle('is-on', on);
+  return new Promise(res => setTimeout(res, ms));
+}
+
 /* ---------- рендер ---------- */
+const EYE_SVG = '<svg viewBox="0 0 48 48" aria-hidden="true">' +
+  '<path d="M6 24q18-14 36 0q-18 14-36 0z" fill="none" stroke="#fff" stroke-width="2.6"/>' +
+  '<circle cx="24" cy="24" r="4.2" fill="#fff"/></svg>';
+
 function render() {
   boardEl.innerHTML = '';
-  const targets = new Set(legal.map(m => m.to));
+  const targets = new Set(legal);
+  const pawnSq = pawn ? pawn.r * 8 + pawn.c : -1;
   for (let row = 7; row >= 0; row--) {
     for (let col = 0; col < 8; col++) {
       const i = row * 8 + col;
       const sq = document.createElement('div');
       sq.className = 'sq ' + ((row + col) % 2 ? 'sq--light' : 'sq--dark');
       sq.dataset.i = i;
-      const p = bd[i];
-      if (p) {
+      if (RED_SQS.has(i)) sq.classList.add('sq--red');
+      if (i === EYE_SQ) {
+        sq.classList.add('sq--eye');
+        sq.insertAdjacentHTML('beforeend', EYE_SVG);
+      }
+      const corpse = CORPSES[i];
+      if (corpse) {
+        const dc = document.createElement('span');
+        dc.className = 'pc pc--w pc--dead';
+        dc.textContent = GLYPH[corpse].w;
+        sq.appendChild(dc);
+      }
+      if (i === queenIdx) {
         const pc = document.createElement('span');
-        pc.className = 'pc pc--' + p.c;
-        pc.textContent = GLYPH[p.t][p.c];
+        pc.className = 'pc pc--w';
+        pc.textContent = GLYPH.Q.w;
+        sq.appendChild(pc);
+      }
+      if (i === pawnSq) {
+        const pc = document.createElement('span');
+        pc.className = 'pc pc--b';
+        pc.textContent = '♟';
         sq.appendChild(pc);
       }
       if (i === selected) sq.classList.add('is-sel');
-      if (targets.has(i)) sq.classList.add(bd[i] ? 'is-cap' : 'is-move');
+      if (targets.has(i)) sq.classList.add('is-move');
       boardEl.appendChild(sq);
     }
   }
@@ -177,130 +200,111 @@ function chip(text) {
   chipEl.textContent = text;
 }
 
-/* ---------- See ходит ---------- */
-function seeTurn() {
-  const moves = legalMoves(bd, 'b');
-  if (!moves.length) {
-    const k = findKing(bd, 'b');
-    if (attacked(bd, k, 'w')) { onPlayerMate(); }
-    else { softReset(); }
-    return;
-  }
-  let best = null, bestScore = -Infinity;
-  const wq = bd.findIndex(p => p && p.c === 'w' && p.t === 'Q');
-  const wk = findKing(bd, 'w');
-  for (const m of moves) {
-    const nb = applyMove(bd, m);
-    const bk = findKing(nb, 'b');
-    const dQ = wq === -1 ? 9 : cheb(bk, wq);
-    const dK = cheb(bk, wk);
-    const corner = (bk === 0 || bk === 7 || bk === 56 || bk === 63) ? -1.5 : 0;
-    const score = dQ * 3 + dK + corner + Math.random() * .6;
-    if (score > bestScore) { bestScore = score; best = m; }
-  }
-  const captured = bd[best.to];
-  bd = applyMove(bd, best);
-  selected = -1; legal = [];
-  render();
-  if (captured) playCapture(); else playTone(220, .06, { gain: .07 });
-  if (!bd.some(p => p && p.c === 'w' && p.t === 'Q')) { softReset(); return; }
-  chip('твой ход');
-  busy = false;
-}
-
-/* мягкий сброс: пат или съеденный ферзь — доска молча исправляется */
-async function softReset() {
-  busy = true;
-  chip('');
-  await new Promise(res => setTimeout(res, 700));
-  boardEl.classList.add('is-dim');
-  await new Promise(res => setTimeout(res, 500));
-  bd = startBoard();
-  selected = -1; legal = [];
-  render();
-  boardEl.classList.remove('is-dim');
-  chip('твой ход');
-  busy = false;
-}
-
-/* ---------- мат: реплика и переход ---------- */
-const FINAL_LINE = 'В¿дишь ли ты &₽_+?';
-
-function devStarEye() {
-  return '<svg viewBox="0 0 48 48" aria-hidden="true">' +
-    '<path d="M24 8c1 8 4.5 11.5 12.5 12.5-8 1-11.5 4.5-12.5 12.5-1-8-4.5-11.5-12.5-12.5C19.5 19.5 23 16 24 8z" fill="#F7B500"/>' +
-    '<path d="M17.5 24.5q6.5-5.5 13 0q-6.5 5.5-13 0z" fill="none" stroke="#fff" stroke-width="1.8"/>' +
-    '<circle cx="24" cy="24.5" r="2" fill="#fff"/></svg>';
-}
-
-function plainEye() {
-  return '<svg viewBox="0 0 48 48" aria-hidden="true">' +
-    '<path d="M6 24q18-14 36 0q-18 14-36 0z" fill="none" stroke="#fff" stroke-width="2.6"/>' +
-    '<circle cx="24" cy="24" r="4.2" fill="#fff"/></svg>';
-}
-
-function onPlayerMate() {
-  busy = true;
-  chip('');
-  boardEl.classList.add('is-dim');
+/* ---------- глюк глаза ---------- */
+function scheduleEyeGlitch() {
   setTimeout(() => {
-    bubbleAvEl.innerHTML = IS_DEV ? devStarEye() : plainEye();
-    bubbleEl.hidden = false;
-    let i = 0;
-    const tick = setInterval(() => {
-      bubbleTextEl.textContent = FINAL_LINE.slice(0, ++i);
-      if (i >= FINAL_LINE.length) {
-        clearInterval(tick);
-        setTimeout(async () => {
-          blackoutEl.classList.add('is-on');
-          await new Promise(res => setTimeout(res, 1100));
-          location.href = SEE_URL;
-        }, 2400);
-      }
-    }, 55);
-  }, 700);
+    const eye = boardEl.querySelector('.sq--eye');
+    if (eye && !ended) {
+      eye.classList.add('is-glitch');
+      setTimeout(() => eye.classList.remove('is-glitch'), 380);
+    }
+    scheduleEyeGlitch();
+  }, 3500 + Math.random() * 5500);
 }
 
 /* ---------- клики ---------- */
 boardEl.addEventListener('click', e => {
-  if (busy) return;
+  if (busy || ended) return;
   const sq = e.target.closest('.sq');
   if (!sq) return;
   const i = +sq.dataset.i;
-  const move = legal.find(m => m.to === i);
-  if (move) {
-    const captured = bd[move.to];
-    bd = applyMove(bd, move);
-    selected = -1; legal = [];
-    render();
-    if (captured) playCapture(); else playTone(300, .05, { gain: .08 });
-    busy = true;
-    chip('· · ·');
-    setTimeout(seeTurn, 480);
+  const pawnSq = pawn ? pawn.r * 8 + pawn.c : -1;
+
+  if (i === pawnSq) { attack(); return; }                 // попытка остановить — вон из меню
+
+  if (pawn && Math.abs((pawn.r) - (queenIdx >> 3)) === 1 &&
+      Math.abs(pawn.c - (queenIdx & 7)) === 1) { caught(); return; }   // она уже здесь
+
+  if (i === EYE_SQ || RED_SQS.has(i)) {
+    if (selected !== -1) { caught(); return; }            // шаг в красное — увидена
     return;
   }
-  const p = bd[i];
-  if (p && p.c === 'w') {
-    selected = i;
-    legal = legalMoves(bd, 'w').filter(m => m.from === i);
-    render();
-  } else {
+
+  if (selected !== -1 && legal.includes(i)) {
+    const fromSq = queenIdx;
+    queenIdx = i;
     selected = -1; legal = [];
     render();
+    playTone(300, .05, { gain: .08 });
+    ply += 1;
+    busy = true;
+    chip('· · ·');
+    setTimeout(() => {
+      if (ply === 1) spawnPawn(fromSq);
+      else pawnStep();
+      if (!ended) {
+        busy = false;
+        legal = queenTargets(queenIdx);
+        if (!legal.length) { caught(); return; }          // бежать некуда
+        if (!pawn) chip('беги');
+        else if (!chipEl.hidden && chipEl.textContent === '· · ·') chip('беги');
+        render();
+      }
+    }, 480);
+    return;
   }
+
+  if (i === queenIdx) {
+    selected = i;
+    legal = queenTargets(i);
+    if (!legal.length) { caught(); return; }
+    render();
+    return;
+  }
+
+  selected = -1; legal = [];
+  render();
 });
+
+/* ---------- знаки вопроса на фоне ---------- */
+const qmarksEl = document.getElementById('qmarks');
+const QCOUNT = 26;
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = Math.imul(a ^ a >>> 7, 61 | a) | 0;
+    t = t + 0x6D2B79F5 | 0;
+    let x = Math.imul(t ^ t >>> 13, 127);
+    x = x + 0x6D2B79F5 | 0;
+    return ((x ^ x >>> 14) >>> 0) / 4294967296;
+  };
+}
+(function renderQMarks() {
+  for (let i = 0; i < QCOUNT; i++) {
+    const rnd = mulberry32(i * 7919 + 29);
+    const s = document.createElement('span');
+    s.textContent = '?';
+    s.style.left = (4 + rnd() * 88) + '%';
+    s.style.top = (4 + rnd() * 86) + '%';
+    s.style.fontSize = (16 + rnd() * 30) + 'px';
+    s.style.setProperty('--o', (.04 + rnd() * .08).toFixed(2));
+    s.style.setProperty('--r', Math.round((rnd() - .5) * 50) + 'deg');
+    s.style.setProperty('--dx', Math.round((rnd() - .5) * 30) + 'px');
+    s.style.setProperty('--dy', Math.round((rnd() - .5) * 36) + 'px');
+    s.style.setProperty('--d', (7 + rnd() * 8).toFixed(1) + 's');
+    qmarksEl.appendChild(s);
+  }
+})();
 
 /* ---------- метка на доске ---------- */
 const mark = document.querySelector('.board-mark');
 mark.innerHTML =
-  '<svg class="mark-star" viewBox="0 0 48 48" aria-hidden="true">' +
-  '<path d="M24 8c1 8 4.5 11.5 12.5 12.5-8 1-11.5 4.5-12.5 12.5-1-8-4.5-11.5-12.5-12.5C19.5 19.5 23 16 24 8z" fill="#F7B500"/>' +
-  '<path d="M17.5 24.5q6.5-5.5 13 0q-6.5 5.5-13 0z" fill="none" stroke="#fff" stroke-width="1.8"/>' +
-  '<circle cx="24" cy="24.5" r="2" fill="#fff"/></svg>' +
   '<svg class="mark-eye" viewBox="0 0 48 48" aria-hidden="true">' +
   '<path d="M6 24q18-14 36 0q-18 14-36 0z" fill="none" stroke="#fff" stroke-width="2.6"/>' +
   '<circle cx="24" cy="24" r="4.2" fill="#fff"/></svg>';
 
 /* ---------- старт ---------- */
 render();
-chip('твой ход');
+chip('беги');
+scheduleEyeGlitch();

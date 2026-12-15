@@ -595,7 +595,8 @@ function applyState(s) {
 /* ================== See: мат игрока -> глаз ==================
    Против See комментатор молчит (глушит сервер). Если человек поставил
    мат — дев говорит одну сломанную фразу, всё темнеет, и игрок уходит
-   на /chess/see.html. Проигрыш или ничья — карточка "Attempt N" сверху,
+   на доску See (/chess/see_game.html), с неё — на /chess/see.html.
+   Проигрыш или ничья — карточка "Attempt N" сверху,
    и так по победного. */
 const SEE_FINAL_LINE = 'В¿дишь ли ты &₽_+?';
 const SEE_ATTEMPTS_KEY = 'see.attempts';
@@ -703,7 +704,7 @@ function startSeeFinale() {
         dark.className = 'see-blackout';
         document.body.appendChild(dark);
         requestAnimationFrame(() => dark.classList.add('is-on'));
-        setTimeout(() => { location.href = '/chess/see.html'; }, 1200);
+        setTimeout(() => { location.href = '/chess/see_game.html'; }, 1200);
       }, 2400);
     }
   }, 55);
