@@ -161,7 +161,16 @@ html, body {
   outline: 1px solid #242429;
   transition: opacity .4s ease;
 }
-.r-cell { position: relative; }
+.r-cell { position: relative; cursor: pointer; }
+.r-cell.is-target::after {
+  content: '';
+  position: absolute;
+  left: 37%; top: 37%;
+  width: 26%; height: 26%;
+  border-radius: 50%;
+  background: rgba(255,255,255,.26);
+  pointer-events: none;
+}
 .r-piece {
   position: absolute;
   inset: 0;

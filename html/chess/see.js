@@ -188,6 +188,8 @@ function renderRitualBoard() {
       const cell = document.createElement('div');
       cell.className = 'r-cell';
       cell.style.background = (r + c) % 2 ? '#141417' : '#0e0e11';
+      cell.dataset.r = r;
+      cell.dataset.c = c;
       const k = r * R_COLS + c;
       if (occ[k] === 'me') {
         const p = document.createElement('div');
@@ -221,6 +223,13 @@ function renderRitualBoard() {
       cell.dataset.r = r;
       cell.dataset.c = c;
       rBoardEl.appendChild(cell);
+    }
+  }
+  if (ritual && ritual.phase === 'run') {
+    const cells = rBoardEl.children;
+    for (const m of ritualMoves()) {
+      const el = cells[m.r * R_COLS + m.c];
+      if (el) el.classList.add('is-target');
     }
   }
 }
@@ -296,28 +305,81 @@ async function finale() {
   location.href = RICK;
 }
 
-function ritualClick() {
+function ritualMoves() {
+  if (!ritual || ritual.phase !== 'run') return [];
+  const { r, c } = ritual.me;
+  const occupied = m => ritual.hunter && ritual.hunter.r === m.r && ritual.hunter.c === m.c;
+  const out = [];
+  for (const dc of [-1, 0, 1]) {
+    const m = { r: r - 1, c: c + dc };
+    if (m.r >= 0 && m.c >= 0 && m.c < R_COLS && !occupied(m)) out.push(m);
+  }
+  const m2 = { r: r - 2, c };
+  if (m2.r >= 0 && !occupied(m2)) out.push(m2);
+  return out;
+}
+
+function spawnHunter(from) {
+  let { r, c } = from;
+  if (Math.abs(r - ritual.me.r) === 1 && Math.abs(c - ritual.me.c) === 1) {
+    r = Math.min(R_ROWS - 1, r + 1);
+  }
+  ritual.hunter = { r, c };
+  rHintEl.textContent = 'не оглядывайся';
+}
+
+function hunterStep() {
+  const mr = ritual.me.r, mc = ritual.me.c;
+  const hr = ritual.hunter.r, hc = ritual.hunter.c;
+  if (mr === hr - 1 && Math.abs(mc - hc) === 1) {          // взятие по диагонали
+    captureSequence();
+    return true;
+  }
+  const fwd = { r: hr - 1, c: hc };
+  let moved = false;
+  if (fwd.r >= 0 && !(fwd.r === mr && fwd.c === mc)) {
+    ritual.hunter = fwd;
+    moved = true;
+  } else if (hc !== mc) {
+    const nc = hc + Math.sign(mc - hc);
+    ritual.hunter = { r: hr, c: nc };
+    moved = true;
+    if (nc === mc && hr === mr) { captureSequence(); return true; }
+  }
+  if (moved) playTone(96, .22, { type: 'triangle', gain: .06, slide: -30 });
+  else rHintEl.textContent = 'она ждёт';
+  return false;
+}
+
+function ritualClick(e) {
   if (busy || !ritual) return;
-  if (ritual.phase === 'run') {
-    if (ritual.hunter &&
-        Math.abs(ritual.hunter.c - ritual.me.c) === 1 &&
-        Math.abs(ritual.hunter.r - ritual.me.r) === 1) {
-      captureSequence();
-      return;
-    }
-    ritual.me.r = Math.max(0, ritual.me.r - 2);
-    if (!ritual.hunter) {
-      const c = ritual.me.c === 1 ? (Math.random() < .5 ? 0 : 2) : 1;
-      ritual.hunter = { r: ritual.me.r, c };
-    } else {
-      ritual.hunter.r -= 1;
-    }
-    renderRitualBoard();
-  } else if (ritual.phase === 'censored') {
+  if (ritual.phase === 'censored') {
     ritual.me.r -= 1;
     renderRitualBoard();
     finishRitual();
+    return;
   }
+  if (ritual.phase !== 'run' || !e) return;
+  const cell = e.target.closest('.r-cell');
+  if (!cell) return;
+  const r = +cell.dataset.r, c = +cell.dataset.c;
+  if (!ritualMoves().some(m => m.r === r && m.c === c)) return;
+  const from = { ...ritual.me };
+  ritual.me = { r, c };
+  renderRitualBoard();
+  busy = true;
+  setTimeout(() => {
+    if (!ritual.hunter) {
+      spawnHunter(from);
+      renderRitualBoard();
+      busy = false;
+      return;
+    }
+    if (hunterStep()) return;
+    renderRitualBoard();
+    if (!ritualMoves().length) { captureSequence(); return; }   // бежать некуда
+    busy = false;
+  }, 380);
 }
 
 /* ---------- глюки кнопки ---------- */
