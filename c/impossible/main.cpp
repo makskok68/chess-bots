@@ -235,6 +235,20 @@ int score_risk(Board& board, Move move) {
         && board.fullMoveNumber() <= OPENING_MAX_MOVE)
         score += 1000;
 
+    // Король гуляет, пока ферзи на доске — риск и после дебюта: в матче
+    // со Stockfish король шлёпал g1/h1 13 полуходов подряд (штраф дебюта
+    // уже кончился, а анти-шарканье не ловило — противник отвечал всякий
+    // раз по-новому), пока рыба бесплатно строила атаку h6-h5-h4.
+    if (piece.type() == PieceType::KING && !castle
+        && board.fullMoveNumber() <= 30) {
+        bool queens_on = false;
+        for (int i = 0; i < 64 && !queens_on; ++i) {
+            Square sq(i);
+            queens_on = (board.at(sq).type() == PieceType::QUEEN);
+        }
+        if (queens_on) score += 300;
+    }
+
     if (is_center(move.to())) score -= 1;
 
     if ((piece.type() == PieceType::KNIGHT || piece.type() == PieceType::BISHOP)
