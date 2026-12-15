@@ -47,6 +47,7 @@ const THEMES = {
   'dark-purple':  'Dark Purple',
   'light-green':  'Light Green',
   'dark-green':   'Dark Green',
+  'see-this':     'See this',
 };
 const themeBtn    = document.getElementById('themeBtn');
 const themeDrawer = document.getElementById('themeDrawer');
@@ -437,6 +438,32 @@ startBtn.addEventListener('click', async () => {
     startBtn.disabled = false;
   }
 });
+
+/* ================== Знаки вопроса для темы See this ================== */
+(function renderMenuQMarks() {
+  const host = document.getElementById('menuQmarks');
+  if (!host) return;
+  let a = 987654321;
+  const rnd = () => {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | a) | 0;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+  for (let i = 0; i < 22; i++) {
+    const s = document.createElement('span');
+    s.textContent = '?';
+    s.style.left = (4 + rnd() * 90) + '%';
+    s.style.top = (4 + rnd() * 88) + '%';
+    s.style.fontSize = (16 + rnd() * 28) + 'px';
+    s.style.setProperty('--o', (.04 + rnd() * .07).toFixed(2));
+    s.style.setProperty('--r', Math.round((rnd() - .5) * 50) + 'deg');
+    s.style.setProperty('--dx', Math.round((rnd() - .5) * 26) + 'px');
+    s.style.setProperty('--dy', Math.round((rnd() - .5) * 32) + 'px');
+    s.style.setProperty('--d', (7 + rnd() * 8).toFixed(1) + 's');
+    host.appendChild(s);
+  }
+})();
 
 /* ================== Init ================== */
 (async () => {

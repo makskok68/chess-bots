@@ -24,9 +24,12 @@ let ritual = null;
 function loadProgress() {
   try {
     const p = JSON.parse(localStorage.getItem(KEY));
-    if (p && typeof p.eaten === 'number' && Array.isArray(p.flipped)) return p;
+    if (p && typeof p.eaten === 'number' && Array.isArray(p.flipped)) {
+      if (!Array.isArray(p.reaped)) p.reaped = [];
+      return p;
+    }
   } catch (e) { /* забытый мусор — начинаем чисто */ }
-  return { eaten: 0, flipped: [] };
+  return { eaten: 0, flipped: [], reaped: [] };
 }
 function saveProgress() {
   localStorage.setItem(KEY, JSON.stringify(progress));
@@ -174,6 +177,13 @@ function closeNextEye() {
 
 /* ---------- ритуал: мрачная доска ---------- */
 const R_COLS = 3, R_ROWS = 8;
+const REAP_ORDER = ['P', 'N', 'B', 'R', 'K'];
+const REAP_GLYPH = { P: '♙', N: '♘', B: '♗', R: '♖', K: '♔' };
+
+function nextReapType() {
+  if (progress.reaped.length >= REAP_ORDER.length) progress.reaped = [];
+  return REAP_ORDER[progress.reaped.length];
+}
 
 function renderRitualBoard() {
   rBoardEl.innerHTML = '';
@@ -194,7 +204,7 @@ function renderRitualBoard() {
       if (occ[k] === 'me') {
         const p = document.createElement('div');
         p.className = 'r-piece r-piece--me';
-        p.textContent = '♟';
+        p.textContent = ritual.piece && REAP_GLYPH[ritual.piece] ? REAP_GLYPH[ritual.piece] : '♟';
         cell.appendChild(p);
         if (ritual.phase === 'censored') {
           const cz = document.createElement('div');
@@ -240,7 +250,8 @@ function startRitual() {
   ritual = {
     phase: 'run',
     me: { r: 7, c: 1 },
-    hunter: null
+    hunter: null,
+    piece: nextReapType()
   };
   beSeenBtn.classList.add('is-gone');
   world.classList.add('is-hidden');
@@ -283,6 +294,7 @@ async function finishRitual() {
   ritualEl.classList.add('is-hidden');
   setTimeout(() => { ritualEl.hidden = true; }, 650);
   progress.eaten++;
+  progress.reaped.push(ritual.piece);
   saveProgress();
   await blackout(false, 500);
   world.classList.remove('is-hidden');
@@ -310,12 +322,31 @@ function ritualMoves() {
   const { r, c } = ritual.me;
   const occupied = m => ritual.hunter && ritual.hunter.r === m.r && ritual.hunter.c === m.c;
   const out = [];
-  for (const dc of [-1, 0, 1]) {
-    const m = { r: r - 1, c: c + dc };
-    if (m.r >= 0 && m.c >= 0 && m.c < R_COLS && !occupied(m)) out.push(m);
+  const push = (rr, cc) => {
+    if (rr >= 0 && rr < R_ROWS && cc >= 0 && cc < R_COLS) {
+      const m = { r: rr, c: cc };
+      if (!occupied(m)) out.push(m);
+    }
+  };
+  if (ritual.piece === 'N') {
+    for (const [dr, dc] of [[1,2],[1,-2],[-1,2],[-1,-2],[2,1],[2,-1],[-2,1],[-2,-1]]) push(r + dr, c + dc);
+  } else if (ritual.piece === 'B') {
+    for (const [dr, dc] of [[1,1],[1,-1],[-1,1],[-1,-1]]) push(r + dr, c + dc);
+    push(r - 2, c - 2);
+    push(r - 2, c + 2);
+  } else if (ritual.piece === 'R') {
+    for (const [dr, dc] of [[1,0],[-1,0],[0,1],[0,-1]]) push(r + dr, c + dc);
+    push(r - 2, c);
+  } else if (ritual.piece === 'K') {
+    for (let dr = -1; dr <= 1; dr++) {
+      for (let dc = -1; dc <= 1; dc++) {
+        if (dr || dc) push(r + dr, c + dc);
+      }
+    }
+  } else {
+    for (const dc of [-1, 0, 1]) push(r - 1, c + dc);
+    push(r - 2, c);
   }
-  const m2 = { r: r - 2, c };
-  if (m2.r >= 0 && !occupied(m2)) out.push(m2);
   return out;
 }
 
@@ -331,20 +362,27 @@ function spawnHunter(from) {
 function hunterStep() {
   const mr = ritual.me.r, mc = ritual.me.c;
   const hr = ritual.hunter.r, hc = ritual.hunter.c;
-  if (mr === hr - 1 && Math.abs(mc - hc) === 1) {          // взятие по диагонали
+  if (Math.abs(mr - hr) === 1 && Math.abs(mc - hc) === 1) {   // диагональ — бьёт
+    ritual.hunter = { r: mr, c: mc };
     captureSequence();
     return true;
   }
-  const fwd = { r: hr - 1, c: hc };
+  const dr = Math.sign(mr - hr);                              // к игроке
   let moved = false;
-  if (fwd.r >= 0 && !(fwd.r === mr && fwd.c === mc)) {
+  if (dr !== 0) {
+    const fwd = { r: hr + dr, c: hc };
+    if (fwd.r === mr && fwd.c === mc) {                       // догнала по вертикали
+      ritual.hunter = fwd;
+      captureSequence();
+      return true;
+    }
     ritual.hunter = fwd;
     moved = true;
-  } else if (hc !== mc) {
+  } else if (hc !== mc) {                                     // поджим по горизонтали
     const nc = hc + Math.sign(mc - hc);
+    if (nc === mc) { ritual.hunter = { r: mr, c: mc }; captureSequence(); return true; }
     ritual.hunter = { r: hr, c: nc };
     moved = true;
-    if (nc === mc && hr === mr) { captureSequence(); return true; }
   }
   if (moved) playTone(96, .22, { type: 'triangle', gain: .06, slide: -30 });
   else rHintEl.textContent = 'она ждёт';

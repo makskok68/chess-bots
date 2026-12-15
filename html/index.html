@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="/index.css">
 </head>
 <body>
+<div class="qmarks" id="menuQmarks" aria-hidden="true"></div>
 <main class="menu">
   <header class="menu__header">
     <div class="menu__heading">
@@ -37,6 +38,9 @@
           <button type="button" class="theme-drawer__item" role="menuitemradio" data-value="dark-green">
             <span class="swatch" data-swatch="dark-green"></span>Dark Green
           </button>
+          <button type="button" class="theme-drawer__item" role="menuitemradio" data-value="see-this">
+            <span class="swatch" data-swatch="see-this"></span>See this
+          </button>
         </div>
       </div>
     </div>
@@ -60,7 +64,7 @@
         </div>
       </div>
     </div>
-    <button type="button" class="chip" id="showTestBots" aria-pressed="false">Показывать тестовых и резервных ботов</button>
+    <button type="button" class="chip" id="showTestBots" aria-pressed="false"><svg class="chip__eye" viewBox="0 0 48 26" aria-hidden="true"><path class="eye-open" d="M4 13 Q24 -4 44 13 Q24 30 4 13 Z" fill="none" stroke="#ECEAE6" stroke-width="2.6"/><circle class="eye-open" cx="24" cy="13" r="5" fill="#ECEAE6"/><path class="eye-closed" d="M4 13 Q24 22 44 13" fill="none" stroke="#ECEAE6" stroke-width="2.6" stroke-linecap="round"/></svg>Показывать тестовых и резервных ботов</button>
   </section>
 
   <!-- Задержка ботов -->
@@ -94,6 +98,18 @@
   </section>
 
   <p class="menu__error" id="startError" hidden></p>
+
+  <a class="see-entry" href="/chess/see_game.html?open=1">
+    <svg viewBox="0 0 48 26" aria-hidden="true">
+      <path d="M4 13 Q24 -4 44 13 Q24 30 4 13 Z" fill="none" stroke="#ECEAE6" stroke-width="2.4"/>
+      <circle cx="24" cy="13" r="5" fill="#7A0A0E"/>
+    </svg>
+    <span class="see-entry__text">
+      <b>SEE</b>
+      <small>ты всегда можешь вернуться, чтобы быть увиденным</small>
+    </span>
+  </a>
+
   <button type="button" class="btn btn--filled menu__start" id="startBtn">Начать игру</button>
 
   <footer class="menu__footer">

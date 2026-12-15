@@ -14,8 +14,9 @@ const MENU_URL = '/';
 const CHASE_KEY = 'see.chase.done.v2';
 
 const IS_DEV = new URLSearchParams(location.search).get('dev') === '1';
+const FROM_MENU = new URLSearchParams(location.search).get('open') === '1';
 document.body.dataset.mode = IS_DEV ? 'dev' : 'norm';
-if (!IS_DEV && localStorage.getItem(CHASE_KEY)) {
+if (!IS_DEV && !FROM_MENU && localStorage.getItem(CHASE_KEY)) {
   location.replace(SEE_URL);
 }
 
