@@ -1,6 +1,6 @@
 /* ================== See: глаз, знаки, ритуал ================== */
 const RICK = 'https://youtu.be/dQw4w9WgXcQ?si=wYqog8_d1VyuWGlW';
-const TOTAL = 15;          // съеденных фигур до прищура
+const TOTAL = 5;           // фигур столько же, сколько глаз — цикл плечом к плечу
 const QCOUNT = 26;         // знаков вопроса на фоне
 const KEY = 'see.progress';
 
@@ -26,6 +26,7 @@ function loadProgress() {
     const p = JSON.parse(localStorage.getItem(KEY));
     if (p && typeof p.eaten === 'number' && Array.isArray(p.flipped)) {
       if (!Array.isArray(p.reaped)) p.reaped = [];
+      if (p.eaten > p.reaped.length) p.eaten = p.reaped.length;   // старый счёт 15-глазья не переживает новый цикл
       return p;
     }
   } catch (e) { /* забытый мусор — начинаем чисто */ }
@@ -107,22 +108,33 @@ function playCheek() {
   playTone(659, .22, { gain: .1, when: .14 });
 }
 
-/* ---------- знаки вопроса ---------- */
+/* ---------- фон: знаки вопроса, восклицания и глаза ---------- */
 function renderQMarks() {
   qmarksEl.innerHTML = '';
   for (let i = 0; i < QCOUNT; i++) {
     const rnd = mulberry32(i * 7919 + 13);
     const s = document.createElement('span');
-    s.textContent = progress.flipped.includes(i) ? '¿' : '?';
+    const t = rnd();
+    const flipped = progress.flipped.includes(i);
+    if (t < .5) {
+      s.textContent = flipped ? '¿' : '?';
+      s.style.fontSize = (16 + rnd() * 30) + 'px';
+    } else if (t < .75) {
+      s.textContent = flipped ? '¡' : '!';
+      s.style.fontSize = (18 + rnd() * 28) + 'px';
+    } else {
+      s.className = 'eye eye--bg' + (flipped ? ' closed' : '');
+      s.style.width = (20 + rnd() * 26) + 'px';
+      s.innerHTML = eyeSVG('open') + eyeSVG('closed');
+    }
     s.style.left = (4 + rnd() * 88) + '%';
     s.style.top = (4 + rnd() * 86) + '%';
-    s.style.fontSize = (16 + rnd() * 30) + 'px';
     s.style.setProperty('--o', (.07 + rnd() * .13).toFixed(2));
     s.style.setProperty('--r', Math.round((rnd() - .5) * 50) + 'deg');
     s.style.setProperty('--dx', Math.round((rnd() - .5) * 34) + 'px');
     s.style.setProperty('--dy', Math.round((rnd() - .5) * 40) + 'px');
     s.style.setProperty('--d', (7 + rnd() * 8).toFixed(1) + 's');
-    if (progress.flipped.includes(i)) s.classList.add('flipped');
+    if (flipped) s.classList.add('flipped');
     qmarksEl.appendChild(s);
   }
 }
@@ -135,21 +147,26 @@ function flipSome() {
     const idx = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
     progress.flipped.push(idx);
     const s = qmarksEl.children[idx];
-    if (s) { s.textContent = '¿'; s.classList.add('flipped'); }
+    if (s) {
+      if (s.classList.contains('eye--bg')) s.classList.add('closed');
+      else s.textContent = s.textContent === '!' ? '¡' : '¿';
+      s.classList.add('flipped');
+    }
   }
   saveProgress();
 }
 
-/* ---------- глаза вокруг большого ---------- */
+/* ---------- глаза: рассыпаны по экрану, передний план ---------- */
 function renderRing(animateLast) {
   ringEl.innerHTML = '';
   for (let i = 0; i < TOTAL; i++) {
     const rnd = mulberry32(i * 104729 + 7);
-    const ang = (-90 + i * 360 / TOTAL) * Math.PI / 180;
-    const rad = 36 + rnd() * 4;              // vmin
-    const x = 50 + Math.cos(ang) * rad;
-    const y = 44 + Math.sin(ang) * rad * .82;
-    const w = 8.5 + rnd() * 3.5;             // vmin
+    let x, y;
+    do {
+      x = 8 + rnd() * 84;
+      y = 10 + rnd() * 76;
+    } while (Math.abs(x - 50) < 24 && Math.abs(y - 44) < 24);   // не налезаем на большой глаз
+    const w = 11 + rnd() * 5;                // vmin — крупнее, они на переднем плане
     const eye = document.createElement('div');
     eye.className = 'eye' + (i < progress.eaten ? ' closed' : '');
     if (animateLast && i === progress.eaten - 1) eye.classList.add('closing-now');
@@ -159,8 +176,8 @@ function renderRing(animateLast) {
     eye.style.width = w + 'vmin';
     eye.style.transform = 'translate(-50%,-50%)';
     eye.style.setProperty('--d', (9 + rnd() * 7).toFixed(1) + 's');
-    eye.style.setProperty('--dx', Math.round((rnd() - .5) * 22) + 'px');
-    eye.style.setProperty('--dy', Math.round((rnd() - .5) * 26) + 'px');
+    eye.style.setProperty('--dx', Math.round((rnd() - .5) * 30) + 'px');
+    eye.style.setProperty('--dy', Math.round((rnd() - .5) * 36) + 'px');
     eye.insertAdjacentHTML('beforeend', eyeSVG('closed'));
     ringEl.appendChild(eye);
   }

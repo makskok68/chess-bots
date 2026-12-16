@@ -34,6 +34,14 @@ html, body {
   to   { transform: translate(var(--dx, 8px), var(--dy, -12px)) rotate(calc(var(--r, 0deg) + 12deg)); }
 }
 
+/* глаза-контейнер: передний план, над большим глазом */
+.ring {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
 /* глаза */
 .eye {
   position: absolute;
@@ -58,6 +66,18 @@ html, body {
 .eye .eye-closed { opacity: 0; transition: opacity .9s ease; transform-origin: center; }
 .eye.closed .eye-open { opacity: 0; transform: scaleY(.05); }
 .eye.closed .eye-closed { opacity: 1; }
+
+/* глаза на заднем фоне — как знаки вопроса: тусклые, мелкие */
+.eye--bg {
+  aspect-ratio: 120 / 64;
+  opacity: var(--o, .12);
+  transition: opacity .8s ease;
+}
+.eye--bg svg {
+  filter: drop-shadow(0 0 4px rgba(255,255,255,.14));
+  animation: none;
+}
+.eye--bg.flipped { opacity: calc(var(--o, .12) * 1.7); }
 
 .big-eye {
   position: absolute;
