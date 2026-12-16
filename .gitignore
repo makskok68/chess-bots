@@ -5,20 +5,15 @@ __pycache__/
 *.o
 *.d
 chess_bot
+# бинари движков: платформозависимые (x86), в репо им не место
+bpy/bb/*.bb
 bpy/bb/bb.json
-bpy/bb/extra-hard.bb
-bpy/bb/not-impossible.bb
-bpy/bb/see.bb
-bpy/bb/impossible.bb
-bpy/bb/extra-impossible.bb
 c/**/*.bb
 c/*/extra-hard
 c/*/not-impossible
 c/see/see
 c/impossible/impossible
 c/extra-impossible/extra-impossible
-bpy/bb/slay.bb
 c/slay/slay
-bpy/bb/bitch-slay.bb
 c/bitch-slay/bitch-slay
 games/
