@@ -49,8 +49,9 @@ constexpr int PVE_PLIES      = 4;
 constexpr int PVE_REPLY_D    = 2;   // глубина выбора ответа противника
 constexpr int DEV_MIN_BRANCH = 2;   // меньше кандидатов — PvE пасует фолбэку
 
-// PvP: достройка атакой — 2 ply поверх ветки PvE.
-constexpr int PVP_PLIES      = 2;
+// PvP: достройка атакой — 4 ply поверх ветки PvE (две волны атаки,
+// Саб PvP проверяет каждую), уровень PvE, не меньше.
+constexpr int PVP_PLIES      = 4;
 constexpr int PVP_FINAL      = 5;   // PvP обрабатывает первые 5 веток
 constexpr int PVP_EVAL_W     = 150; // повышенный eval: вес x1.5
 constexpr int PVP_CHECK_W    = 2;   // шах в стратегии PvP весит вдвое
