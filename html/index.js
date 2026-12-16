@@ -439,7 +439,7 @@ startBtn.addEventListener('click', async () => {
   }
 });
 
-/* ================== Знаки вопроса для темы See this ================== */
+/* ================== Фон темы See this: «?», «!» и глазки ================== */
 (function renderMenuQMarks() {
   const host = document.getElementById('menuQmarks');
   if (!host) return;
@@ -450,12 +450,30 @@ startBtn.addEventListener('click', async () => {
     t = t + Math.imul(t ^ t >>> 7, 61 | a) | 0;
     return ((t ^ t >>> 14) >>> 0) / 4294967296;
   };
+  const eyeSVG = closed =>
+    '<svg viewBox="0 0 120 64" aria-hidden="true">' +
+    (closed
+      ? '<path d="M10 34 Q60 52 110 34" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>'
+      : '<path d="M8 32 Q60 -6 112 32 Q60 70 8 32 Z" fill="none" stroke="#fff" stroke-width="4"/>' +
+        '<circle cx="60" cy="32" r="15" fill="#fff"/>' +
+        '<circle cx="60" cy="32" r="6.5" fill="#050506"/>') +
+    '</svg>';
   for (let i = 0; i < 22; i++) {
     const s = document.createElement('span');
-    s.textContent = '?';
+    const t = rnd();
+    if (t < .5) {
+      s.textContent = '?';
+      s.style.fontSize = (16 + rnd() * 28) + 'px';
+    } else if (t < .75) {
+      s.textContent = '!';
+      s.style.fontSize = (18 + rnd() * 26) + 'px';
+    } else {
+      s.classList.add('q-eye');
+      s.style.width = (20 + rnd() * 26) + 'px';
+      s.innerHTML = eyeSVG(rnd() < .3);
+    }
     s.style.left = (4 + rnd() * 90) + '%';
     s.style.top = (4 + rnd() * 88) + '%';
-    s.style.fontSize = (16 + rnd() * 28) + 'px';
     s.style.setProperty('--o', (.04 + rnd() * .07).toFixed(2));
     s.style.setProperty('--r', Math.round((rnd() - .5) * 50) + 'deg');
     s.style.setProperty('--dx', Math.round((rnd() - .5) * 26) + 'px');

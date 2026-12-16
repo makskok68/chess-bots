@@ -456,6 +456,8 @@ ul.select__menu > li[aria-selected="true"] {
   filter: drop-shadow(0 0 5px rgba(255,255,255,.12));
   animation: menu-qdrift var(--d, 9s) ease-in-out infinite alternate;
 }
+#menuQmarks span.q-eye { aspect-ratio: 120 / 64; }
+#menuQmarks span.q-eye svg { width: 100%; height: auto; display: block; overflow: visible; }
 @keyframes menu-qdrift {
   from { transform: translate(0, 0) rotate(var(--r, 0deg)); }
   to   { transform: translate(var(--dx, 6px), var(--dy, -9px)) rotate(calc(var(--r, 0deg) + 10deg)); }
