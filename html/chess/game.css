@@ -104,6 +104,12 @@
 [data-theme="dark-green"]  .cell[data-color="light"] { background: #9EA3AE; }
 [data-theme="dark-purple"] .cell[data-color="dark"],
 [data-theme="dark-green"]  .cell[data-color="dark"]  { background: #4A5568; }
+[data-theme="see-this"] .cell[data-color="light"] { background: #34333A; }
+[data-theme="see-this"] .cell[data-color="dark"]  { background: #1B1A20; }
+[data-theme="see-this"] .cell__coord { color: rgba(236,234,230,.28); }
+[data-theme="see-this"] .piece[data-side="w"] { color: #C9C7C2; text-shadow: 0 0 2px #000, 0 1px 1px #000, 0 0 6px rgba(0,0,0,.5); }
+[data-theme="see-this"] .piece[data-side="b"] { color: #0D0D10; text-shadow: 0 0 1px rgba(255,255,255,.35), 0 1px 2px rgba(0,0,0,.5); }
+[data-theme="see-this"] .board { box-shadow: 0 0 30px rgba(0,0,0,.6); }
 
 .cell__coord {
   position: absolute;

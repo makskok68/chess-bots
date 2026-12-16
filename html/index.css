@@ -474,26 +474,49 @@ ul.select__menu > li[aria-selected="true"] {
 [data-theme="see-this"] #showTestBots[aria-pressed="true"] .chip__eye .eye-open { opacity: 1; }
 
 .see-entry {
-  display: flex;
+  display: none;
+  flex-direction: column;
   align-items: center;
-  gap: 14px;
+  gap: 10px;
   width: 100%;
-  padding: 14px 18px;
-  background: #0E0E11;
-  color: #D6D4CF;
-  border: 1px solid #232329;
-  border-radius: var(--radius-m);
+  margin: 34px auto 10px;
+  padding: 6px 0 2px;
+  background: transparent;
+  color: rgba(236,234,230,.55);
   text-decoration: none;
-  box-shadow: 0 0 24px rgba(0,0,0,.35);
-  transition: border-color .3s ease, box-shadow .3s ease, transform .12s ease;
+  cursor: pointer;
+  animation: see-entry-drift 12s ease-in-out infinite alternate;
 }
-.see-entry:hover {
-  border-color: #3A3A40;
-  box-shadow: 0 0 30px rgba(236,234,230,.08);
-  text-shadow: 0 0 8px rgba(255,255,255,.3);
+[data-theme="see-this"] .see-entry { display: flex; }
+.see-entry:hover { color: rgba(236,234,230,.85); }
+.see-entry__eye {
+  width: 52px;
+  height: auto;
+  filter: drop-shadow(0 0 7px rgba(236,234,230,.28));
+  animation: see-entry-glow 6s ease-in-out infinite alternate;
 }
-.see-entry:active { transform: scale(.98); }
-.see-entry svg { width: 34px; height: 22px; flex: 0 0 auto; }
-.see-entry__text { display: flex; flex-direction: column; gap: 2px; text-align: left; }
-.see-entry__text b { font-size: 1rem; letter-spacing: .28em; color: #ECEAE6; }
-.see-entry__text small { font-size: .78rem; color: rgba(214,212,207,.5); letter-spacing: .06em; }
+.see-entry__phrase {
+  font-size: .78rem;
+  letter-spacing: .1em;
+  color: rgba(214,212,207,.42);
+  text-shadow: none;
+}
+.see-entry__phrase.glitching {
+  animation: see-entry-glitch .34s steps(1, end) 1;
+}
+@keyframes see-entry-drift {
+  from { transform: translate(0, 0); }
+  to   { transform: translate(var(--dx, 6px), var(--dy, -8px)); }
+}
+@keyframes see-entry-glow {
+  from { filter: drop-shadow(0 0 5px rgba(236,234,230,.2)); }
+  to   { filter: drop-shadow(0 0 13px rgba(236,234,230,.5)); }
+}
+@keyframes see-entry-glitch {
+  0%   { transform: translate(0, 0); opacity: 1; }
+  18%  { transform: translate(-2px, 1px); opacity: .4; text-shadow: 0 0 12px rgba(255,255,255,.8); }
+  36%  { transform: translate(1px, -1px); opacity: 1; }
+  54%  { transform: translate(-1px, 0) skewX(-5deg); opacity: .25; }
+  72%  { transform: translate(2px, 0); opacity: .8; text-shadow: none; }
+  100% { transform: translate(0, 0); opacity: 1; }
+}

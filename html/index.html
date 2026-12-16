@@ -99,23 +99,21 @@
 
   <p class="menu__error" id="startError" hidden></p>
 
-  <a class="see-entry" href="/chess/see_game.html?open=1">
-    <svg viewBox="0 0 48 26" aria-hidden="true">
-      <path d="M4 13 Q24 -4 44 13 Q24 30 4 13 Z" fill="none" stroke="#ECEAE6" stroke-width="2.4"/>
-      <circle cx="24" cy="13" r="5" fill="#7A0A0E"/>
-    </svg>
-    <span class="see-entry__text">
-      <b>SEE</b>
-      <small>ты всегда можешь вернуться, чтобы быть увиденным</small>
-    </span>
-  </a>
-
   <button type="button" class="btn btn--filled menu__start" id="startBtn">Начать игру</button>
 
   <footer class="menu__footer">
     Все ваши партии сохраняются локально на вашем устройстве,
     <a href="/func/games.html">посмотреть</a>
   </footer>
+
+  <a class="see-entry" href="/chess/see_game.html?open=1" aria-label="See">
+    <svg class="see-entry__eye" viewBox="0 0 48 26" aria-hidden="true">
+      <path d="M4 13 Q24 -4 44 13 Q24 30 4 13 Z" fill="none" stroke="currentColor" stroke-width="1.6"/>
+      <circle cx="24" cy="13" r="4.5" fill="currentColor"/>
+      <circle cx="24" cy="13" r="1.8" fill="#050506"/>
+    </svg>
+    <span class="see-entry__phrase">ты всегда можешь вернуться, чтобы быть увиденным</span>
+  </a>
 </main>
 <script src="/index.js"></script>
 </body>

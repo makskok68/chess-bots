@@ -465,6 +465,25 @@ startBtn.addEventListener('click', async () => {
   }
 })();
 
+/* ================== Фраза See: заикания и фризы ================== */
+(function scheduleSeeGlitch() {
+  const phrase = document.querySelector('.see-entry__phrase');
+  if (!phrase) return;
+  setTimeout(() => {
+    if (document.documentElement.dataset.theme === 'see-this') {
+      phrase.classList.add('glitching');
+      setTimeout(() => phrase.classList.remove('glitching'), 340);
+      if (Math.random() < .3) {
+        setTimeout(() => {
+          phrase.classList.add('glitching');
+          setTimeout(() => phrase.classList.remove('glitching'), 340);
+        }, 550);
+      }
+    }
+    scheduleSeeGlitch();
+  }, 4000 + Math.random() * 5000);
+})();
+
 /* ================== Init ================== */
 (async () => {
   applyTheme(localStorage.getItem(THEME_KEY) || 'light-purple');
