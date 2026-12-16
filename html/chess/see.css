@@ -162,6 +162,8 @@ html, body {
   transition: opacity .4s ease;
 }
 .r-cell { position: relative; cursor: pointer; }
+.r-cell.is-sel { box-shadow: inset 0 0 0 1px rgba(255,255,255,.4); }
+.r-cell.is-sel .r-piece--me { filter: drop-shadow(0 0 6px rgba(255,255,255,.45)); }
 .r-cell.is-target::after {
   content: '';
   position: absolute;

@@ -206,6 +206,7 @@ function renderRitualBoard() {
         p.className = 'r-piece r-piece--me';
         p.textContent = ritual.piece && REAP_GLYPH[ritual.piece] ? REAP_GLYPH[ritual.piece] : '♟';
         cell.appendChild(p);
+        if (ritual.sel) cell.classList.add('is-sel');
         if (ritual.phase === 'censored') {
           const cz = document.createElement('div');
           cz.className = 'censor';
@@ -222,7 +223,7 @@ function renderRitualBoard() {
         p.textContent = '♟';
         cell.appendChild(p);
       }
-      if (ritual && ritual.phase === 'censored' && occ[k] !== 'me') {
+      if (ritual && ritual.phase === 'censored' && ritual.seenRed && occ[k] !== 'me') {
         const dr = Math.abs(r - ritual.me.r), dc = Math.abs(c - ritual.me.c);
         if (dr <= 1 && dc <= 1 && (dr || dc)) {
           const red = document.createElement('div');
@@ -235,7 +236,7 @@ function renderRitualBoard() {
       rBoardEl.appendChild(cell);
     }
   }
-  if (ritual && ritual.phase === 'run') {
+  if (ritual && ritual.phase === 'run' && ritual.sel) {
     const cells = rBoardEl.children;
     for (const m of ritualMoves()) {
       const el = cells[m.r * R_COLS + m.c];
@@ -251,6 +252,8 @@ function startRitual() {
     phase: 'run',
     me: { r: 7, c: 1 },
     hunter: null,
+    sel: null,
+    seenRed: false,
     piece: nextReapType()
   };
   beSeenBtn.classList.add('is-gone');
@@ -277,6 +280,8 @@ async function captureSequence() {
   await new Promise(res => setTimeout(res, 450));
   ritual.phase = 'censored';
   ritual.hunter = null;
+  ritual.sel = null;
+  ritual.seenRed = false;
   rHintEl.textContent = 'шагни';
   renderRitualBoard();
   await new Promise(res => setTimeout(res, 300));
@@ -392,6 +397,12 @@ function hunterStep() {
 function ritualClick(e) {
   if (busy || !ritual) return;
   if (ritual.phase === 'censored') {
+    if (!ritual.seenRed) {                       // нажатие — и вокруг расцветает красное
+      ritual.seenRed = true;
+      rHintEl.textContent = 'она смотрит';
+      renderRitualBoard();
+      return;
+    }
     ritual.me.r -= 1;
     renderRitualBoard();
     finishRitual();
@@ -401,9 +412,17 @@ function ritualClick(e) {
   const cell = e.target.closest('.r-cell');
   if (!cell) return;
   const r = +cell.dataset.r, c = +cell.dataset.c;
+  if (r === ritual.me.r && c === ritual.me.c) {  // выбор/снятие своей фигуры
+    ritual.sel = ritual.sel ? null : { r, c };
+    rHintEl.textContent = ritual.sel ? 'выбирай' : 'беги';
+    renderRitualBoard();
+    return;
+  }
+  if (!ritual.sel) return;                       // цели видны только после нажатия
   if (!ritualMoves().some(m => m.r === r && m.c === c)) return;
   const from = { ...ritual.me };
   ritual.me = { r, c };
+  ritual.sel = null;
   renderRitualBoard();
   busy = true;
   setTimeout(() => {
