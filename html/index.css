@@ -496,8 +496,11 @@ ul.select__menu > li[aria-selected="true"] {
   animation: see-entry-glow 6s ease-in-out infinite alternate;
 }
 .see-entry__phrase {
+  max-width: 92%;
+  text-align: center;
   font-size: .78rem;
   letter-spacing: .1em;
+  margin-right: -.1em;
   color: rgba(214,212,207,.42);
   text-shadow: none;
 }
