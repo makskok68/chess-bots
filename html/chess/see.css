@@ -17,6 +17,15 @@ html, body {
 }
 .eye-world.is-hidden { opacity: 0; pointer-events: none; }
 
+/* фон see.html — свой контейнер, не зависит от менюшных стилей */
+.qmarks {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+
 /* знаки вопроса */
 .qmarks span {
   position: absolute;

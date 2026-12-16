@@ -438,7 +438,7 @@ ul.select__menu > li[aria-selected="true"] {
 .btn:disabled { opacity: .55; cursor: not-allowed; }
 
 /* ===== тема See this: знаки вопроса, глаз, вход к доске ===== */
-.qmarks {
+#menuQmarks {
   position: fixed;
   inset: 0;
   overflow: hidden;
@@ -446,8 +446,8 @@ ul.select__menu > li[aria-selected="true"] {
   z-index: 0;
   display: none;
 }
-[data-theme="see-this"] .qmarks { display: block; }
-.qmarks span {
+[data-theme="see-this"] #menuQmarks { display: block; }
+#menuQmarks span {
   position: absolute;
   color: #fff;
   font-weight: 300;
