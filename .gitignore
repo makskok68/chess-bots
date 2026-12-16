@@ -5,8 +5,10 @@ __pycache__/
 *.o
 *.d
 chess_bot
-# бинари движков: платформозависимые (x86), в репо им не место
+# бинари движков: платформозависимые (x86), в репо им не место.
+# исключение: stockfish.bb — ARM64 и живёт в Git LFS (.gitattributes).
 bpy/bb/*.bb
+!bpy/bb/stockfish.bb
 bpy/bb/bb.json
 c/**/*.bb
 c/*/extra-hard
