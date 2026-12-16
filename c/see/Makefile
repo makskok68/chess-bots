@@ -1,11 +1,11 @@
-# Makefile для See UCI (клон Extra Hard) (Disservin/chess-library, header-only)
+# Makefile для See (¿¿¿) UCI (Disservin/chess-library, header-only)
 
 CXX      ?= g++
 CXXFLAGS ?= -std=c++17 -O3 -march=native -flto -Wall -Wextra -Wpedantic
 LDFLAGS  ?= -flto
 
 TARGET   := see
-SRC      := main.cpp
+SRC      := main.cpp core.cpp development.cpp pve.cpp pvp.cpp audit.cpp risk.cpp
 OBJ      := $(SRC:.cpp=.o)
 DEP      := $(OBJ:.o=.d)
 
@@ -19,7 +19,7 @@ all: $(TARGET)
 $(TARGET): $(OBJ)
 	$(CXX) $(CXXFLAGS) $(OBJ) -o $@ $(LDFLAGS)
 
-%.o: %.cpp
+%.o: %.cpp chess.hpp
 	$(CXX) $(CPPFLAGS) -MMD -MP $(CXXFLAGS) -c $< -o $@
 
 # Собрать и положить готовый .bb в bpy/bb/ (сервер подхватит при старте)
@@ -37,6 +37,6 @@ debug: LDFLAGS  := -fsanitize=address,undefined
 debug: clean $(TARGET)
 
 clean:
-	rm -f $(OBJ) $(DEP) $(TARGET)
+	rm -f $(OBJ) $(DEP) $(TARGET) see.bb
 
 -include $(DEP)
