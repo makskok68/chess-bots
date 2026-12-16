@@ -431,4 +431,66 @@ bool is_developing(Board& board, Move m, Color us) {
     }
 }
 
+// ---- сервисы ядра для конвейера ----
+
+// Лучший ход стороны, чья очередь: она максимизирует свою игру с точки
+// зрения perspective — противник тем самым минимизирует оценку perspective.
+Move best_reply(Board& board, Color perspective) {
+    Color side = board.sideToMove();
+    Movelist ml;
+    movegen::legalmoves(ml, board);
+    if (ml.empty()) return Move{};
+    const bool maximize = (side == perspective);
+    Move best{};
+    int bestv = maximize ? -INF : INF;
+    for (int i = 0; i < ml.size(); ++i) {
+        int v = move_strength(board, ml[i], perspective, PVE_REPLY_D);
+        if (maximize ? (v > bestv) : (v < bestv)) { bestv = v; best = ml[i]; }
+    }
+    return best;
+}
+
+// Лучшее взятие или шах стороны us (ожидается, что она на очереди).
+Move best_attack(Board& board, Color us) {
+    if (board.sideToMove() != us) return Move{};
+    Movelist ml;
+    movegen::legalmoves(ml, board);
+    Move best{};
+    int bestv = -INF;
+    for (int i = 0; i < ml.size(); ++i) {
+        Move m = ml[i];
+        if (!board.isCapture(m) && board.givesCheck(m) == CheckType::NO_CHECK) continue;
+        int v = move_strength(board, m, us, PVE_REPLY_D) + strategy_bonus(board, m, PVP_CHECK_W);
+        if (v > bestv) { bestv = v; best = m; }
+    }
+    return best;
+}
+
+bool is_forbidden(const std::vector<Note>& anti, int domain, Move m) {
+    for (const Note& n : anti)
+        if (n.domain == domain && n.bad == m) return true;
+    return false;
+}
+
+// Применяет первые plies ходов линии (не больше длины); отмотку делает
+// вызывающий, либо line_final_eval, если нужен только eval конца.
+void line_replay(Board& board, const Line& line, int plies) {
+    const int n = std::min<int>(plies, static_cast<int>(line.seq.size()));
+    for (int i = 0; i < n; ++i) board.makeMove(line.seq[i]);
+}
+
+// Eval конца линии: реплеит ВСЮ линию — доска обязана быть в её начале.
+int line_final_eval(Board& board, const Line& line, Color us) {
+    const int n = static_cast<int>(line.seq.size());
+    line_replay(board, line, n);
+    int v = eval_module(board, us);
+    if (board.inCheck()) {
+        Movelist ml;
+        movegen::legalmoves(ml, board);
+        if (ml.empty()) v = MATE_SCORE;
+    }
+    for (int i = n - 1; i >= 0; --i) board.unmakeMove(line.seq[i]);
+    return v;
+}
+
 }  // namespace se

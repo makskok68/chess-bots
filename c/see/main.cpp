@@ -1,22 +1,29 @@
 // See — ¿¿¿ (C++ движок, Disservin/chess-library, header-only).
 //
-// Личности-модули (по образцу разъединения Bitch Slay):
-//   development.cpp — Развитие: ведёт партию, пока есть что развивать;
-//     его саб-оценщик спрашивает у Саб-оценщика PvP «насколько хороша позиция».
-//   pve.cpp — Стратег/PvE (Построитель): ветки-кандидаты, 4 ply.
-//   pvp.cpp — Стратег/PvP (Проверятель): доводка до DEPTH, атаки/шахи,
-//     повышенный eval (x1.5, шахи x2); Саб-оценщик PvP выкидывает дурь.
-//   risk.cpp — Risk: риски и выгода готовых веток, спорит со Стратегом
-//     через Eval-модуль (перебивает при перевесе ARGUE_MARGIN).
-//   core.cpp — ядро: Eval-модуль, score_risk, alpha_beta, обычный поиск.
+// Конвейер независимого мышления (по образцу разъединения Bitch Slay):
+//   pve.cpp      — PvE строит ветки (4 ply, развитие тегом SEG_DEV);
+//                  Саб PvE внутри: слабо — переделывает.
+//   pvp.cpp      — PvP достраивает атакой (+2 ply, eval x1.5, шах x2);
+//                  Саб PvP внутри: дурит — переделывает только атаку.
+//   strategy.cpp — Strategy: приёмка всей готовой ветки (развитие+битва);
+//                  Саб Strategy: ниже пола — слабые места на доработку.
+//   risk.cpp     — Risk: висяки и маты вдоль ветки; Саб Risk: совсем
+//                  плохо — возврат стратегу с пометками; нет согласия —
+//                  ветка disputed.
+//   eval.cpp     — Eval + Sub Eval: суд спора; не принял — частичная
+//                  перегенерация с анти-пометками «как не надо».
+//   audit.cpp    — Саб-оценщики: вердикты по позиции, pvp_ask.
+//   core.cpp     — ядро: Eval-модуль, score_risk, alpha_beta, сервисы.
 //
-// Роутер go(): Развитие → Стратег (PvE→PvP→саб-оценщик) → Risk → ход.
-// Когда стратегии не сложилось — работает обычный PvE/PvP модуль (pick_one):
-// итеративное углубление с пулом лучших в окне best-20.
+// Роутер go(): PvE → PvP → Strategy → Risk → (спор?) Eval → выбор лучшей
+// ветки (пул лучших в окне POOL_WINDOW). Бюджет — 5 секунд на все про все:
+// PvE 35%, PvP 30%, Strategy 15%, Risk 10%, спор и Eval — остаток.
+// Когда ветки не сложилось — обычный PvE/PvP модуль (pick_one).
 //
 // Протокол: полный UCI. Сервер (app.py) сам детектит UCI-handshake
 // и зовёт движок как `position fen ...` + `go movetime N` + bestmove.
 
+#include <algorithm>
 #include <chrono>
 #include <iostream>
 #include <random>
@@ -38,48 +45,70 @@ RootResult go(Board& board, std::mt19937& rng, long long movetime_ms, int max_de
             .count();
     };
 
-    // 1) Развитие: пока есть что развивать — его сцена.
-    if (in_development(board, board.sideToMove())) {
-        std::vector<Branch> br;
-        if (dev_build(board, br)) {
-            RootResult r{uci::moveToUci(br[0].m), br[0].score};
-            std::cout << "info depth " << PVE_DEPTH << " score cp " << r.best_score
-                      << " time " << elapsed_ms() << "\n";
-            return r;
-        }
-    }
+    // 5 секунд на все про все (или меньше, если сервер попросил).
+    const long long budget =
+        (movetime_ms > 0 && movetime_ms < BUDGET_MS) ? movetime_ms : BUDGET_MS;
+    auto stage = [&](int pct) { return budget * pct / 100; };
 
-    // 2) Стратег: PvE строит ветки, PvP доводит (повышенный eval), Саб-оценщик
-    // PvP выкидывает дурь, Risk выносит вердикт — с правом спора.
-    std::vector<Branch> br;
-    if (pve_build(board, br)) {
-        pvp_deepen(board, br, movetime_ms, elapsed_ms);
-        if (!br.empty()) {
-            RootResult r{"", 0};
-            if (risk_arbitrate(board, br, rng, r)) {
-                std::cout << "info depth " << DEPTH << " score cp " << r.best_score
-                          << " time " << elapsed_ms() << "\n";
-                return r;
+    std::vector<Line> lines;
+    if (pve_build(board, lines, {}, stage(PVE_BUDGET_PCT), elapsed_ms)) {
+        pvp_extend(board, lines, {},
+                   stage(PVE_BUDGET_PCT + PVP_BUDGET_PCT), elapsed_ms);
+        if (!lines.empty()) {
+            const int after_strat =
+                PVE_BUDGET_PCT + PVP_BUDGET_PCT + STRAT_BUDGET_PCT;
+            strategy_review(board, lines, stage(after_strat), elapsed_ms);
+            risk_review(board, lines, rng, stage(after_strat + RISK_BUDGET_PCT),
+                        elapsed_ms);
+
+            // Суд спора: ветки, по которым Стратег и Risk не сошлись.
+            for (Line& line : lines) {
+                if (line.disputed && elapsed_ms() < budget)
+                    eval_judge(board, line, rng, budget, elapsed_ms);
+            }
+
+            lines.erase(std::remove_if(lines.begin(), lines.end(),
+                                       [](const Line& l) { return l.seq.empty(); }),
+                        lines.end());
+            if (!lines.empty()) {
+                // Непредсказуемость ¿¿¿: пул лучших в окне POOL_WINDOW,
+                // случайный выбор из верхней половины.
+                int best = -INF;
+                for (const Line& l : lines) best = std::max(best, l.score);
+                std::vector<const Line*> top;
+                for (const Line& l : lines)
+                    if (l.score >= best - POOL_WINDOW) top.push_back(&l);
+                std::stable_sort(top.begin(), top.end(),
+                                 [](const Line* a, const Line* b) {
+                                     return a->score > b->score;
+                                 });
+                const int pool = std::max(1, static_cast<int>(top.size()) / 2);
+                std::uniform_int_distribution<int> dist(0, pool - 1);
+                const Line* chosen = top[dist(rng)];
+                std::cout << "info depth " << PVE_PLIES + PVP_PLIES << " score cp "
+                          << chosen->score << " time " << elapsed_ms() << "\n";
+                return {uci::moveToUci(chosen->seq[0]), chosen->score};
             }
         }
     }
 
-    // 3) Обычный PvE/PvP модуль: когда стратегию менять не из чего —
-    // итеративное углубление с пулом лучших.
+    // Обычный PvE/PvP модуль: когда ветки не сложились (мало кандидатов,
+    // дедлайн конвейера) — итеративное углубление с пулом лучших.
     RootResult result{"", 0};
     for (int d = 1; d <= max_depth; ++d) {
+        if (elapsed_ms() > budget) break;
         RootResult r = pick_one(board, rng, d);
         if (r.uci.empty()) break;
         result = r;
-        long long elapsed = elapsed_ms();
-        int score = r.best_score;
+        const long long elapsed = elapsed_ms();
+        const int score = r.best_score;
         if (score > MATE_SCORE / 2) {
             std::cout << "info depth " << d << " score mate 1 time " << elapsed << "\n";
         } else {
             std::cout << "info depth " << d << " score cp " << score
                       << " time " << elapsed << "\n";
         }
-        if (movetime_ms > 0 && elapsed > movetime_ms / 2) break;
+        if (elapsed > budget / 2) break;
     }
     return result;
 }

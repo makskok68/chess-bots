@@ -62,32 +62,4 @@ int pvp_ask(Board& board, Color us, int depth) {
     return best;
 }
 
-// Саб-оценщик PvP: ветка не дурит, если позиция после хода и после лучшего
-// ответа противника не провалилась ниже USABLE_MIN и без пиздеца.
-bool pvp_usable(Board& board, Move m, Color us) {
-    board.makeMove(m);
-    Verdict v1 = audit_position(board, us);
-    bool ok = true;
-    if (audit_penalty(v1) >= AUDIT_DISASTER) {
-        ok = false;  // фигура сразу без защитников — дурь, не стратегия
-    } else {
-        Movelist rml;
-        movegen::legalmoves(rml, board);
-        if (!rml.empty()) {
-            Move reply{};
-            int worst = INF;
-            for (int i = 0; i < rml.size(); ++i) {
-                int val = move_strength(board, rml[i], us, 2);
-                if (val < worst) { worst = val; reply = rml[i]; }
-            }
-            board.makeMove(reply);
-            int asked = pvp_ask(board, us, 2);
-            board.unmakeMove(reply);
-            if (asked < USABLE_MIN) ok = false;  // после лучшего ответа — дно
-        }
-    }
-    board.unmakeMove(m);
-    return ok;
-}
-
 }  // namespace se

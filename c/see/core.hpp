@@ -1,7 +1,13 @@
-// See (¿¿¿) — общее ядро: константы, кеши, Eval-модуль, поиск.
-// Личности-модули: development.cpp (Развитие + его саб-оценщик),
-// pve.cpp (Стратег/PvE — Построитель), pvp.cpp (Стратег/PvP — Проверятель),
-// audit.cpp (Саб-оценщик PvP), risk.cpp (Risk — арбитраж готовых веток).
+// See (¿¿¿) — общее ядро: константы, метки веток, кеши, Eval-модуль, поиск.
+//
+// Конвейер независимого мышления (по образцу разъединения BS):
+//   pve.cpp         — PvE строит ветку (линия с метками ходов);
+//   audit.cpp       — Саб PvE + Саб PvP: вердикты, pvp_ask;
+//   pvp.cpp         — PvP достраивает ветку стратегией атаки;
+//   strategy.cpp    — Strategy: приёмка всей готовой ветки (развитие+битва);
+//   risk.cpp        — Risk: рискованные места, возврат стратегу с пометками;
+//   eval.cpp        — Eval+Sub Eval: суд спора, частичная перегенерация;
+//   main.cpp        — роутер с бюджетом 5 секунд на всё.
 #pragma once
 
 #include <cstdint>
@@ -17,6 +23,9 @@ using namespace chess;
 
 namespace se {
 
+// В этой версии Disservin/chess-library противоположный цвет — operator~.
+inline Color opposite(Color c) noexcept { return ~c; }
+
 constexpr int LIMIT         = 4096;
 constexpr int RISK_CAP       = LIMIT / 4;  // абсолютный потолок риска: 1024
 constexpr int DEPTH         = 7;
@@ -26,45 +35,63 @@ constexpr int INF           = 1'000'000'000;
 constexpr int MATE_SCORE    = 90'000;
 constexpr int POOL_WINDOW   = 20;
 constexpr int ALPHA_MARGIN  = 21;
-constexpr int RISK_PENALTY  = 4;  // score -= raw_risk / RISK_PENALTY
+constexpr int RISK_PENALTY  = 4;
 
-// Стратег: PvE строит ветки, PvP доводит их поиском.
-constexpr int PVE_DEPTH       = 4;   // Построитель: 4 ply от корня
-constexpr int PVP_EXTRA_PLIES = 3;   // Проверятель: +3 ply (итого 7 = DEPTH)
-constexpr int PVP_FINAL       = 3;   // Проверятель доводит лучшие 3
-constexpr int PVP_EVAL_W      = 150; // повышенный eval: вес x1.5 на этапе PvP
-constexpr int PVP_CHECK_W     = 2;   // шах в стратегии PvP весит вдвое
+// Бюджет конвейера: 5 секунд на все про все.
+constexpr long long BUDGET_MS   = 5000;
+constexpr int PVE_BUDGET_PCT    = 35;  // PvE + его саб-оценщик и доработка
+constexpr int PVP_BUDGET_PCT    = 30;  // PvP + его саб-оценщик и доработка
+constexpr int STRAT_BUDGET_PCT  = 15;  // Strategy + Саб Strategy
+constexpr int RISK_BUDGET_PCT   = 10;  // Risk + Саб Risk; остаток — спор и Eval
 
-// Саб-оценщик PvP: штрафы за вердикты, юзабельность ветки.
+// PvE: ветка — 4 ply наших ходов с ответами противника.
+constexpr int PVE_PLIES      = 4;
+constexpr int PVE_REPLY_D    = 2;   // глубина выбора ответа противника
+constexpr int DEV_MIN_BRANCH = 2;   // меньше кандидатов — PvE пасует фолбэку
+
+// PvP: достройка атакой — 2 ply поверх ветки PvE.
+constexpr int PVP_PLIES      = 2;
+constexpr int PVP_FINAL      = 5;   // PvP обрабатывает первые 5 веток
+constexpr int PVP_EVAL_W     = 150; // повышенный eval: вес x1.5
+constexpr int PVP_CHECK_W    = 2;   // шах в стратегии PvP весит вдвое
+
+// Саб-оценщики: штрафы за вердикты и полы неудовлетворительности.
 constexpr int AUDIT_DISASTER = 500;  // фигура висит без единого защитника
 constexpr int AUDIT_BAD      = 150;  // размен вниз
 constexpr int AUDIT_REINF    = 30;   // ценных фигур с дефицитом защиты
-constexpr int USABLE_MIN     = -200; // позиция после хода+ответа хуже — ветка дурит
+constexpr int USABLE_MIN     = -200; // PvP-саб: после лучшего ответа хуже — дурит
+constexpr int DEV_ASK_FLOOR  = -80;  // Саб PvE: PvP ответил хуже — «слабо»
+constexpr int STRAT_MIN      = -100; // Саб Strategy: приёмка ниже — на доработку
+constexpr int EVAL_MIN       = 0;    // Sub Eval: судья ниже — ветка не принимается
 
-// Risk: арбитраж готовых веток через Eval-модуль.
-constexpr int ARGUE_MARGIN = 60;  // Risk перебивает Стратега при перевесе на столько
-constexpr int HANG_W       = 2;   // штраф за висящие фигуры после хода: value / HANG_W
+// Risk: что считается «прямо очень плохо».
+constexpr int RISK_HARD      = 500;  // суммарный риск ветки — возврат стратегу
+constexpr int MATE_THREAT    = 800;  // противник матует в 1 после ветки
+constexpr int HANG_W         = 2;    // штраф за висящие фигуры: value / HANG_W
 
-// Развитие.
-constexpr int OPENING_MAX_MOVE = 12;  // после этого хода развитие — не его работа
-constexpr int DEV_MIN_BRANCH   = 2;   // меньше кандидатов — пасует Стратегу
+// Развитие (часть PvE).
+constexpr int OPENING_MAX_MOVE = 12;
 constexpr int DEV_CASTLE_BONUS = 40;
-constexpr int DEV_PROGRESS_W   = 60;  // награда за каждую снятую единицу недоразвития
-constexpr int DEV_ASK_FLOOR    = -80; // саб-оценщик развития: PvP ответил хуже — штраф
+constexpr int DEV_PROGRESS_W   = 60;
 
-inline Color opposite(Color c) { return c == Color::WHITE ? Color::BLACK : Color::WHITE; }
+// Метки частей ветки — по ним Eval перегенерирует частично.
+enum SegTag : int { SEG_DEV = 0, SEG_ATTACK = 1 };
 
-// ---- типы ----
-struct Verdict {
-    int disasters = 0;
-    int bads = 0;
-    int reinforcements = 0;
+// Пометка «как не надо»: чья часть, какой ход, что не так.
+struct Note {
+    int domain;        // SEG_DEV / SEG_ATTACK
+    Move bad;          // ход-виновник (может быть невалидным для текстовых пометок)
+    std::string text;
 };
 
-struct Branch {
-    Move m;
-    int risk;    // сырой риск score_risk
-    int score;   // рейтинг ветки на текущем этапе
+// Ветка: seq = [наш, ответ, наш, ответ, ...], наши ходы на чётных индексах;
+// tags — метки наших ходов слева направо.
+struct Line {
+    std::vector<Move> seq;
+    std::vector<int> tags;
+    int score = 0;
+    std::vector<Note> notes;
+    bool disputed = false;   // Risk вернул, Стратег не согласен — суд у Eval
 };
 
 struct RootResult {
@@ -81,7 +108,7 @@ int piece_value(PieceType pt);
 bool is_center(Square sq);
 int pst_bonus(PieceType pt, Square sq);
 int eval_material(const Board& board);
-int eval_module(Board& board, Color perspective);  // Eval-модуль: им спорит Risk
+int eval_module(Board& board, Color perspective);
 Bitboard get_attackers(const Board& board, Color color, Square sq);
 int unpredictability_raw(Board& board);
 int score_risk(Board& board, Move move);
@@ -96,24 +123,39 @@ int undeveloped_units(const Board& board, Color us);
 bool in_development(const Board& board, Color us);
 bool is_developing(Board& board, Move m, Color us);
 
-// ---- Саб-оценщик PvP (audit.cpp) ----
+// ---- сервисы ядра для конвейера ----
+Move best_reply(Board& board, Color perspective);   // лучший ход стороны хода против perspective
+Move best_attack(Board& board, Color us);           // лучший взятие/шах
+bool is_forbidden(const std::vector<Note>& anti, int domain, Move m);
+void line_replay(Board& board, const Line& line, int plies);    // применить первые plies ходов
+int line_final_eval(Board& board, const Line& line, Color us);  // eval конца линии
+
+// ---- Саб-оценщики (audit.cpp) ----
+struct Verdict { int disasters = 0; int bads = 0; int reinforcements = 0; };
 Verdict audit_position(const Board& board, Color us);
 int audit_penalty(const Verdict& v);
 int pvp_ask(Board& board, Color us, int depth);              // «насколько хороша позиция»
-bool pvp_usable(Board& board, Move m, Color us);             // ветка не дурит?
 
-// ---- Стратег/PvE — Построитель (pve.cpp) ----
-bool pve_build(Board& board, std::vector<Branch>& branches);
-
-// ---- Стратег/PvP — Проверятель (pvp.cpp) ----
-void pvp_deepen(Board& board, std::vector<Branch>& branches, long long movetime_ms,
-                const std::function<long long()>& elapsed_ms);
-
-// ---- Risk — арбитраж готовых веток (risk.cpp) ----
-bool risk_arbitrate(Board& board, std::vector<Branch>& branches, std::mt19937& rng,
-                    RootResult& out);
-
-// ---- Развитие + его саб-оценщик (development.cpp) ----
-bool dev_build(Board& board, std::vector<Branch>& branches);
+// ---- Конвейер ----
+// pve.cpp — PvE строит ветки; Саб PvE внутри: слабо — переделывает сам.
+bool pve_build(Board& board, std::vector<Line>& lines, const std::vector<Note>& anti,
+               long long deadline_ms, const std::function<long long()>& elapsed_ms);
+// pvp.cpp — PvP достраивает атакой; Саб PvP внутри: дурит — переделывает атаку.
+void pvp_extend(Board& board, std::vector<Line>& lines, const std::vector<Note>& anti,
+                long long deadline_ms, const std::function<long long()>& elapsed_ms);
+// Частичная перегенерация (по меткам), зовут Strategy/Risk/Eval.
+bool pve_rework_dev(Board& board, Line& line, const std::vector<Note>& anti);
+bool pvp_rework_attack(Board& board, Line& line, const std::vector<Note>& anti);
+// strategy.cpp — Strategy: приёмка готовой ветки целиком; Саб Strategy
+// возвращает конкретные моменты на доработку (развитие или битва).
+void strategy_review(Board& board, std::vector<Line>& lines,
+                     long long deadline_ms, const std::function<long long()>& elapsed_ms);
+// risk.cpp — Risk: рискованные места; Саб Risk возвращает стратегу с
+// пометками; несогласие → line.disputed.
+void risk_review(Board& board, std::vector<Line>& lines, std::mt19937& rng,
+                 long long deadline_ms, const std::function<long long()>& elapsed_ms);
+// eval.cpp — Eval + Sub Eval: суд спора. Принимает или перегенерирует частично.
+bool eval_judge(Board& board, Line& line, std::mt19937& rng,
+                long long deadline_ms, const std::function<long long()>& elapsed_ms);
 
 }  // namespace se
