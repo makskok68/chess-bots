@@ -181,4 +181,9 @@ bool pve_rework_dev(Board& board, Line& line, const std::vector<Note>& anti) {
     return true;
 }
 
+// Достроить короткую ветку до PvE-длины (воскресшие планы кеша, доработки).
+void pve_complete(Board& board, Line& line, const std::vector<Note>& anti) {
+    fill_line(board, line, board.sideToMove(), anti);
+}
+
 }  // namespace se

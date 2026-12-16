@@ -99,6 +99,24 @@ struct RootResult {
     int best_score;
 };
 
+// ---- поиск (search.cpp) ----
+int alpha_beta(Board& board, Color perspective, int depth, int alpha, int beta);
+int move_strength(Board& board, Move m, Color perspective, int depth);
+RootResult pick_one(Board& board, std::mt19937& rng, int depth);
+int strategy_bonus(Board& board, Move m, int check_w);
+
+// ---- роутер (router.cpp) ----
+RootResult go(Board& board, std::mt19937& rng, long long movetime_ms, int max_depth);
+
+// ---- кеш планов (plan_cache.cpp) ----
+// Держит 5-9 готовых веток между ходами. На новом ходу Стратег проверяет,
+// что из них применимо к текущей позиции (по хэшам пути ветки); живой
+// остаток воскресает, мёртвые планы расклеиваются на пометки «как не надо».
+void plan_cache_clear();
+void plan_cache_save(Board& board, const std::vector<Line>& lines);
+std::vector<Line> plan_cache_probe(Board& board);  // воскресшие префиксы
+std::vector<Note> plan_cache_notes();              // анти-знание умерших
+
 // ---- кеши (чистятся на каждом go / ucinewgame) ----
 void clear_caches();
 
@@ -115,10 +133,7 @@ int score_risk(Board& board, Move move);
 int strategy_bonus(Board& board, Move m, int check_w);
 int mvv_lva(Board& board, Move m);
 std::vector<Move> ordered_top(Board& board, const Movelist& ml, int n);
-int alpha_beta(Board& board, Color perspective, int depth, int alpha, int beta);
 bool is_checkmate_after(Board& board);
-int move_strength(Board& board, Move m, Color perspective, int depth);
-RootResult pick_one(Board& board, std::mt19937& rng, int depth);
 int undeveloped_units(const Board& board, Color us);
 bool in_development(const Board& board, Color us);
 bool is_developing(Board& board, Move m, Color us);
@@ -146,6 +161,8 @@ void pvp_extend(Board& board, std::vector<Line>& lines, const std::vector<Note>&
 // Частичная перегенерация (по меткам), зовут Strategy/Risk/Eval.
 bool pve_rework_dev(Board& board, Line& line, const std::vector<Note>& anti);
 bool pvp_rework_attack(Board& board, Line& line, const std::vector<Note>& anti);
+// Достроить короткую ветку до PvE-длины (для воскресших планов кеша).
+void pve_complete(Board& board, Line& line, const std::vector<Note>& anti);
 // strategy.cpp — Strategy: приёмка готовой ветки целиком; Саб Strategy
 // возвращает конкретные моменты на доработку (развитие или битва).
 void strategy_review(Board& board, std::vector<Line>& lines,
