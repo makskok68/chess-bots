@@ -80,14 +80,15 @@ class _Engine:
         self.p.stdin.flush()
 
     def analyse(self, fen):
-        """Оценка позиции: (best_move_uci, cp_лучшего, cp_второго) — для
-        стороны, чей ход. Маты климпуются на ±10000."""
+        """Оценка позиции: (best_move_uci, cp_лучшего, cp_второго, pv_san) —
+        для стороны, чей ход. Маты климпуются на ±10000. pv_san — объяснение
+        рыбы: первые ходы её главной ветки в SAN."""
         with self.lock:
             if self.p is None:
                 self._start()
             self._send(f"position fen {fen}")
             self._send(f"go movetime {self.movetime_ms}")
-            best, scores = None, []
+            best, scores, pv = None, [], []
             while True:
                 line = self.p.stdout.readline()
                 if not line:
@@ -98,17 +99,28 @@ class _Engine:
                 if "score mate" in line:
                     m = int(line.split("score mate ")[1].split()[0])
                     scores.append(10000 if m > 0 else -10000)
-                if line.startswith(" pv ") or " pv " in line:
-                    if best is None and "multipv 1" in line:
-                        best = line.split(" pv ")[1].split()[0]
+                if " pv " in line and best is None and "multipv 1" in line:
+                    best = line.split(" pv ")[1].split()[0]
+                    b = chess.Board(fen)
+                    for tok in line.split(" pv ")[1].split():
+                        try:
+                            pv.append(b.san(chess.Move.from_uci(tok)))
+                            b.push(chess.Move.from_uci(tok))
+                        except (ValueError, chess.IllegalMoveError):
+                            break
+                        if len(pv) >= 4:
+                            break
                 if line.startswith("bestmove"):
                     if best is None:
                         best = line.split()[1]
-                    return best, scores
+                    return best, scores, pv
 
 
 _rater = None
 _rater_lock = threading.Lock()
+# Кеш на полпли: позиция «после» хода N — это позиция «до» хода N+1.
+# Второй вызов рыбы на ход становится даром.
+_before_cache = {}
 
 
 def _get_rater():
@@ -118,6 +130,81 @@ def _get_rater():
             from server.config import RATER_MOVETIME_MS
             _rater = _Engine(RATER_MOVETIME_MS)
         return _rater
+
+
+def _analyse_cached(fen):
+    hit = _before_cache.get(fen)
+    if hit is not None:
+        return hit
+    best, scores, pv = _get_rater().analyse(fen)
+    if len(_before_cache) > 64:
+        _before_cache.clear()
+    _before_cache[fen] = (best, scores, pv)
+    return best, scores, pv
+
+
+VAL = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3,
+       chess.ROOK: 5, chess.QUEEN: 9, chess.KING: 99}
+
+# Лестница ухудшения — вторичка двигает метку только вниз (ловит дремоту
+# рыбы). Смягчать её крик вторичка не вправе: у статики нет аргументов
+# против тактики, а рыба на укороченном бюджете крик преуменьшает, а не
+# выдумывает.
+WORSE = {"excellent": "inaccuracy", "best": "inaccuracy",
+         "great": "inaccuracy"}
+
+
+def _opp_mate_in_1(board):
+    for m in board.legal_moves:
+        board.push(m)
+        mate = board.is_checkmate()
+        board.pop()
+        if mate:
+            return True
+    return False
+
+
+def _hanging(board):
+    """Наша самая дорогая не-королевская фигура без защиты под боем
+    дешёвой, после хода."""
+    worst = 0
+    for sq, piece in board.piece_map().items():
+        if piece.color != board.turn or piece.piece_type == chess.KING:
+            continue
+        attackers = board.attackers(not board.turn, sq)
+        if not attackers:
+            continue
+        min_att = min((VAL[board.piece_type_at(a)] or 99 for a in attackers),
+                      default=99)
+        if min_att >= VAL[piece.piece_type]:
+            continue
+        if board.attackers(board.turn, sq):
+            continue
+        worst = max(worst, VAL[piece.piece_type])
+    return worst
+
+
+def _secondary(board_before, move, tag, drop, sf_best, sf_why):
+    """Вторичный алгоритм правит вердикт рыбы, но только в одну сторону —
+    ловит её дремоту на укороченном бюджете: пропущенный мат в 1, повисшая
+    фигура, которую рыба объявила нормой. Оспаривать крик рыбы статика не
+    может и не пытается."""
+    after = board_before.copy()
+    after.push(move)
+    uci = move.uci()
+    note = None
+
+    if after.is_checkmate():
+        return tag, None
+    if _opp_mate_in_1(after) and tag != "blunder":
+        return "blunder", "вторичка: после хода мат в 1, рыба промолчала"
+
+    hang = _hanging(after)
+    if (hang >= 5 and drop >= 1.0 and uci != sf_best
+            and tag in ("excellent", "best", "great")):
+        note = f"вторичка: фигура от {hang} висит без защиты, рыба дремала"
+        tag = WORSE[tag]
+    return tag, note
 
 
 def rate_ply(fen_before, uci):
@@ -133,10 +220,10 @@ def rate_ply(fen_before, uci):
     if len(legal) <= 1:
         return {"san": san, "tag": "forced", "glyph": "", "drop_wp": 0.0}
 
-    eng = _get_rater()
-    best_uci, scores_before = eng.analyse(fen_before)
+    best_uci, scores_before, pv = _analyse_cached(fen_before)
     cp_before = scores_before[0] if scores_before else 0
     cp_second = scores_before[1] if len(scores_before) > 1 else None
+    sf_why = " ".join(pv) if pv else "?"
 
     board.push(move)
     if board.is_game_over():
@@ -144,10 +231,11 @@ def rate_ply(fen_before, uci):
         tag = "best"
         if board.is_checkmate():
             tag = "brilliant" if _is_sacrifice(chess.Board(fen_before),
-                                               chess.Move.from_uci(uci)) else "best"
-        return {"san": san, "tag": tag, "glyph": GLYPH[tag], "drop_wp": 0.0}
+                                               move) else "best"
+        return {"san": san, "tag": tag, "glyph": GLYPH[tag], "drop_wp": 0.0,
+                "sf": sf_why}
 
-    best_after, scores_after = eng.analyse(board.fen())
+    best_after, scores_after, _ = _analyse_cached(board.fen())
     cp_after_opp = scores_after[0] if scores_after else 0
 
     cp_before_w = cp_before if side_white else -cp_before
@@ -174,8 +262,14 @@ def rate_ply(fen_before, uci):
         tag = "best"
     else:
         tag = "excellent"
-    return {"san": san, "tag": tag, "glyph": GLYPH[tag],
-            "drop_wp": round(drop, 2)}
+
+    tag, note = _secondary(chess.Board(fen_before), move, tag, drop,
+                           best_uci, sf_why)
+    out = {"san": san, "tag": tag, "glyph": GLYPH[tag],
+           "drop_wp": round(drop, 2), "sf": sf_why}
+    if note:
+        out["fix"] = note
+    return out
 
 
 def _is_sacrifice(board, move):
