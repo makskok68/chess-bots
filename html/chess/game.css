@@ -534,18 +534,13 @@
 
 /* бабл «какой это ход»: стиль бабла комментатора из меню,
    полоска разъезжается от точки ^ и из неё выходит бабл        */
+/* внешность бабла — общий блок .grade-bubble в index.css,
+   здесь только позиция и поведение */
 .grade-bubble {
   position: fixed;
   z-index: 90;
   max-width: min(360px, calc(100vw - 24px));
   margin-top: 18px;
-  padding: 10px 14px;
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--primary) 14%, var(--surface-container));
-  border: 1px solid color-mix(in srgb, var(--primary) 25%, transparent);
-  color: var(--on-surface);
-  font-size: .88rem;
-  line-height: 1.4;
   cursor: pointer;
 }
 .grade-bubble.is-above { margin-top: 0; margin-bottom: 18px; }
@@ -557,7 +552,7 @@
   top: -10px; left: 0; right: 0;
   height: 2px;
   border-radius: 1px;
-  background: color-mix(in srgb, var(--primary) 40%, transparent);
+  background: var(--bubble-border);
   transform-origin: var(--caret-x, 50%) center;
 }
 .grade-bubble.is-open::before { animation: grade-strip .22s ease-out both; }
@@ -569,17 +564,17 @@
   left: var(--caret-x, 50%);
   width: 9px; height: 9px;
   transform: translateX(-50%) rotate(45deg);
-  background: color-mix(in srgb, var(--primary) 14%, var(--surface-container));
-  border-top: 1px solid color-mix(in srgb, var(--primary) 25%, transparent);
-  border-left: 1px solid color-mix(in srgb, var(--primary) 25%, transparent);
+  background: var(--bubble-bg);
+  border-top: 1px solid var(--bubble-border);
+  border-left: 1px solid var(--bubble-border);
 }
 .grade-bubble.is-open::after { animation: grade-caret-in .2s ease-out .13s both; }
 .grade-bubble.is-above::before { top: auto; bottom: -10px; }
 .grade-bubble.is-above::after {
   top: auto; bottom: -14.5px;
   border-top: 0; border-left: 0;
-  border-bottom: 1px solid color-mix(in srgb, var(--primary) 25%, transparent);
-  border-right: 1px solid color-mix(in srgb, var(--primary) 25%, transparent);
+  border-bottom: 1px solid var(--bubble-border);
+  border-right: 1px solid var(--bubble-border);
 }
 .grade-bubble__head { font-weight: 600; }
 .grade-bubble__glyph { margin-right: 2px; }

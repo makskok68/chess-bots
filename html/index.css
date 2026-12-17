@@ -134,18 +134,25 @@ button { font: inherit; }
   border-radius: var(--radius-s);
   flex: none;
 }
-.comm-samples__bubble {
-  position: relative;
+/* Общий бабл реплики: меню (примеры комментатора) и партия (оценка хода)
+   читают один блок — с разных планет им взяться неоткуда. */
+.comm-samples__bubble,
+.grade-bubble {
+  --bubble-bg: color-mix(in srgb, var(--primary) 14%, var(--surface-container));
+  --bubble-border: color-mix(in srgb, var(--primary) 25%, transparent);
   padding: 10px 14px;
   border-radius: 14px;
-  border-top-left-radius: 4px;
-  background: color-mix(in srgb, var(--primary) 14%, var(--surface-container));
-  border: 1px solid color-mix(in srgb, var(--primary) 25%, transparent);
+  border: 1px solid var(--bubble-border);
+  background: var(--bubble-bg);
   font-size: .88rem;
   line-height: 1.4;
   color: var(--on-surface);
-  flex: 1;
   transition: background .3s ease, border-color .3s ease;
+}
+.comm-samples__bubble {
+  position: relative;
+  border-top-left-radius: 4px;
+  flex: 1;
 }
 .field__label {
   font-size: .82rem;
