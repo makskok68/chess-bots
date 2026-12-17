@@ -556,29 +556,25 @@
   transform-origin: var(--caret-x, 50%) center;
 }
 .grade-bubble.is-open::before { animation: grade-strip .22s ease-out both; }
-/* указатель — дырка-^ в самой полоске: полоска расходится от точки
-   крепления и дырка раскрывается ровно в ней */
-.grade-bubble::before {
-  clip-path: polygon(
-    0 0,
-    calc(var(--caret-x, 50%) - 10px) 0,
-    calc(var(--caret-x, 50%) - 4px) 100%,
-    calc(var(--caret-x, 50%) + 4px) 100%,
-    calc(var(--caret-x, 50%) + 10px) 0,
-    100% 0, 100% 100%, 0 100%
-  );
-}
+/* указатель — врез в полоску: линия цельная, из неё в точке крепления
+   вырастает треугольный зубец к ходу */
 .grade-bubble.is-above { margin-top: 0; margin-bottom: 18px; }
-.grade-bubble.is-above::before {
-  top: auto; bottom: -10px;
-  clip-path: polygon(
-    0 0, 100% 0, 100% 100%,
-    calc(var(--caret-x, 50%) + 10px) 100%,
-    calc(var(--caret-x, 50%) + 4px) 0,
-    calc(var(--caret-x, 50%) - 4px) 0,
-    calc(var(--caret-x, 50%) - 10px) 100%,
-    0 100%
-  );
+.grade-bubble.is-above::before { top: auto; bottom: -10px; }
+.grade-bubble::after {
+  content: '';
+  position: absolute;
+  top: -14px;
+  left: var(--caret-x, 50%);
+  transform: translateX(-50%);
+  border-left: 7px solid transparent;
+  border-right: 7px solid transparent;
+  border-bottom: 7px solid var(--primary);
+}
+.grade-bubble.is-above::after {
+  top: auto;
+  bottom: -14px;
+  border-bottom: 0;
+  border-top: 7px solid var(--primary);
 }
 .grade-bubble__head { font-weight: 600; }
 .grade-bubble__move { margin-right: 4px; }
