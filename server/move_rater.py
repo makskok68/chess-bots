@@ -252,7 +252,7 @@ def rate_ply(fen_before, uci):
         tag = "mistake"
     elif drop >= WP_INACCURACY:
         tag = "inaccuracy"
-    elif sacrificed and drop <= WP_GOOD:
+    elif sacrificed and drop <= WP_GOOD and uci == best_uci:
         tag = "brilliant"
     elif (uci == best_uci and cp_second is not None
           and (win_pct(cp_before_w) - win_pct(
@@ -284,14 +284,14 @@ def _is_sacrifice(board, move):
     after.push(move)
     if after.is_game_over():
         return False
-    attackers = after.attackers(not after.turn, move.to_square)
+    attackers = after.attackers(after.turn, move.to_square)
     min_att = min((after.piece_type_at(sq) or 99 for sq in attackers),
                   default=0)
     if victim_type is not None:
         return victim_type + min_att < mover_type
     if not attackers or min_att >= mover_type:
         return False
-    defenders = after.attackers(after.turn, move.to_square)
+    defenders = after.attackers(not after.turn, move.to_square)
     return not defenders
 
 
