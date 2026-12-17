@@ -50,7 +50,6 @@ def state(g):
         "notices": g["notices"],
         "bot_delay": g["bot_delay"],
         "comment": g.get("last_comment"),
-        "comments": list(g.get("comments") or []),
         "commentator": ckey,
         "commentator_name": cname,
         "commentator_title": ctitle,
@@ -138,6 +137,36 @@ def _load_game_record(gid):
         return None
 
 
+def _comment_path(gid):
+    return GAMES_DIR / "comment" / f"{gid}.json"
+
+
+def save_comments(g):
+    dir_ = _comment_path(g["id"]).parent
+    dir_.mkdir(parents=True, exist_ok=True)
+    record = {
+        "last_comment": g.get("last_comment"),
+        "last_comment_seq": g.get("last_comment_seq", 0),
+        "comments": list(g.get("comments") or []),
+    }
+    path = _comment_path(g["id"])
+    tmp = path.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(record, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(path)
+
+
+def load_comments(gid):
+    if not re.fullmatch(r"[0-9a-f]{8}", str(gid)):
+        return None
+    path = _comment_path(gid)
+    if not path.is_file():
+        return None
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
 def _game_from_record(record):
     fen = record.get("fen")
     if fen:
@@ -171,6 +200,11 @@ def _game_from_record(record):
         "comments": [],
         "_restored": True,
     }
+    saved = load_comments(record["id"])
+    if saved:
+        g["last_comment"] = saved.get("last_comment")
+        g["last_comment_seq"] = saved.get("last_comment_seq", 0)
+        g["comments"] = list(saved.get("comments") or [])
     return g
 
 

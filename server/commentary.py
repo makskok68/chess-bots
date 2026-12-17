@@ -6,7 +6,7 @@ import chess
 
 from server.bots import _commentators
 from server.config import HTML_DIR
-from server.games import add_notice, finish
+from server.games import add_notice, finish, save_comments
 
 
 # ---------- комментаторы ----------
@@ -64,6 +64,7 @@ def _commentator_worker(g, seq, fen_before, uci, history_before, mover_side, mov
         g["last_comment"] = entry["text"]
         g["last_comment_seq"] = seq
         g["comments"] = (g.get("comments") or [])[-199:] + [entry]
+        save_comments(g)
 
 
 def spawn_commentator(g, seq, fen_before, uci, history_before, mover_side, mover_spec, ctx):
@@ -121,6 +122,7 @@ def _queen_comment(g, seq, centry, pool, sticker_key, **subs):
     g["last_comment"] = text
     g["last_comment_seq"] = seq
     g["comments"] = (g.get("comments") or [])[-199:] + [entry]
+    save_comments(g)
 
 
 def _buy_victory(g, seq, centry, color):

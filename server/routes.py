@@ -99,6 +99,22 @@ def register_routes(app):
             games[gid] = game_summary(record)
         return jsonify(games)
 
+    @app.get("/api/game/<gid>/comment")
+    def api_game_comments(gid):
+        g = _games.get(gid)
+        if not g:
+            record = _load_game_record(gid)
+            if record:
+                g = _game_from_record(record)
+                if g:
+                    _games[gid] = g
+        if not g:
+            return jsonify({"error": "no such game"}), 404
+        return jsonify({
+            "comment": g.get("last_comment"),
+            "comments": g.get("comments") or [],
+        })
+
 
     @app.get("/api/game/<gid>")
     def api_get_game(gid):

@@ -27,6 +27,7 @@ let pollTimer = null;
 let chatCloseTimer = null;
 let moveTimes = [];
 let spamTimer = null;
+let comments = [];
 
 /* ================== Звуки ходов ================== */
 let audioCtx = null;
@@ -316,8 +317,36 @@ function addToast(text) {
 /* ================== Чат комментатора ================== */
 function commentByPly() {
   const map = {};
-  for (const c of (state && state.comments) || []) map[c.ply] = c;
+  for (const c of comments) map[c.ply] = c;
   return map;
+}
+
+async function refreshComments() {
+  try {
+    const res = await fetch(`/api/game/${gameId}/comment`);
+    if (!res.ok) return;
+    const d = await res.json();
+    comments = d.comments || [];
+    updateCommentUI();
+  } catch (e) { /* сеть моргнула — придёт со следующим тиком */ }
+}
+
+function updateCommentUI() {
+  const totalComments = comments.length;
+  if (chatSheet.hidden) {
+    chatBadge.hidden = totalComments === 0;
+    chatBadge.textContent = totalComments > 9 ? '9+' : String(totalComments);
+    if (totalComments) {
+      const last = comments[totalComments - 1];
+      if (last && last.ply > lastBubblePly) {
+        lastBubblePly = last.ply;
+        showChatBubble(last);
+      }
+    }
+  } else {
+    chatBadge.hidden = true;
+    renderChat();
+  }
 }
 
 function renderChat() {
@@ -567,21 +596,7 @@ function applyState(s) {
   }
   state = s;
   noteMoves(prevLen, s.history.length);
-  const totalComments = (s.comments || []).length;
-  if (chatSheet.hidden) {
-    chatBadge.hidden = totalComments === 0;
-    chatBadge.textContent = totalComments > 9 ? '9+' : String(totalComments);
-    if (!firstState && totalComments) {
-      const last = s.comments[totalComments - 1];
-      if (last && last.ply > lastBubblePly) {
-        lastBubblePly = last.ply;
-        showChatBubble(last);
-      }
-    }
-  } else {
-    chatBadge.hidden = true;
-    renderChat();
-  }
+  if (firstState || s.history.length !== prevLen) refreshComments();
 
   if (state.status !== 'playing' || state.turn !== myColor()) {
     selectedSquare = null;
