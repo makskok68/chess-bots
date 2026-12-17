@@ -317,8 +317,6 @@ function showGradeBubble(tag, origin) {
     : '';
   gradeBubble.innerHTML = '';
   gradeBubble.dataset.tag = tag.tag;
-  const caret = document.createElement('span');
-  caret.className = 'grade-bubble__caret';
   const head = document.createElement('div');
   head.className = 'grade-bubble__head';
   const g = document.createElement('span');
@@ -327,7 +325,7 @@ function showGradeBubble(tag, origin) {
   const t = document.createElement('span');
   t.textContent = info.label + drop;
   head.append(g, t);
-  gradeBubble.append(caret, head);
+  gradeBubble.appendChild(head);
   if (tag.sf) {
     const sf = document.createElement('div');
     sf.className = 'grade-bubble__sf';
@@ -349,19 +347,15 @@ function showGradeBubble(tag, origin) {
                    : historyEl.getBoundingClientRect();
   let x = r.left + r.width / 2 - bw / 2;
   x = Math.max(12, Math.min(window.innerWidth - bw - 12, x));
-  let y = r.bottom + 14;
+  let y = r.bottom + 18;
   if (y + bh > window.innerHeight - 12) {
-    y = Math.max(12, r.top - bh - 14);
+    y = Math.max(12, r.top - bh - 18);
     gradeBubble.classList.add('is-above');
-    caret.textContent = 'v';
-  } else {
-    caret.textContent = '^';
   }
   gradeBubble.style.left = x + 'px';
   gradeBubble.style.top = y + 'px';
   const caretX = Math.max(14, Math.min(bw - 14, r.left + r.width / 2 - x));
   gradeBubble.style.setProperty('--caret-x', caretX + 'px');
-  caret.style.left = caretX + 'px';
   void gradeBubble.offsetWidth;
   gradeBubble.classList.add('is-open');
   gradeBubbleTimer = setTimeout(hideGradeBubble, 4200);

@@ -532,64 +532,57 @@
 .history__ply.is-last.is-tag--mistake   { background: var(--tag-mistake); }
 .history__ply.is-last.is-tag--blunder   { background: var(--tag-blunder); }
 
-/* бабл «какой это ход»: ASCII-выноска под эскизом
-   Kd1!
-   - ^ ————
-   ! Хороший ход
-   рыбка: …                                             */
+/* бабл «какой это ход»: стиль бабла комментатора из меню,
+   полоска разъезжается от точки ^ и из неё выходит бабл        */
 .grade-bubble {
   position: fixed;
   z-index: 90;
   max-width: min(360px, calc(100vw - 24px));
-  margin-top: 14px;
-  padding: 6px 12px 8px;
-  border-radius: var(--radius-s);
-  background: var(--surface-container);
+  margin-top: 18px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--primary) 14%, var(--surface-container));
+  border: 1px solid color-mix(in srgb, var(--primary) 25%, transparent);
   color: var(--on-surface);
-  box-shadow: var(--elev-1);
-  font-family: "Roboto Mono", ui-monospace, monospace;
-  font-size: .82rem;
-  line-height: 1.45;
+  font-size: .88rem;
+  line-height: 1.4;
   cursor: pointer;
 }
+.grade-bubble.is-above { margin-top: 0; margin-bottom: 18px; }
+.grade-bubble.is-open { animation: grade-pop .26s ease-out .13s both; }
+/* полоска на месте ^: разъезжается от точки крепления */
 .grade-bubble::before {
   content: '';
   position: absolute;
-  top: -14px;
-  left: 0; right: 0;
-  height: 1.5px;
-  background: var(--outline-variant);
+  top: -10px; left: 0; right: 0;
+  height: 2px;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--primary) 40%, transparent);
   transform-origin: var(--caret-x, 50%) center;
 }
-.grade-bubble.is-open::before { animation: grade-rule .22s ease-out both; }
-.grade-bubble.is-above { margin-top: 0; margin-bottom: 14px; }
-.grade-bubble.is-above::before { top: auto; bottom: -14px; }
-.grade-bubble__caret {
+.grade-bubble.is-open::before { animation: grade-strip .22s ease-out both; }
+/* ^ — собственная крышка бабла */
+.grade-bubble::after {
+  content: '';
   position: absolute;
-  top: -26px;
+  top: -14.5px;
   left: var(--caret-x, 50%);
-  transform: translateX(-50%);
-  color: var(--on-surface-variant);
-  font-size: .95rem;
-  line-height: 1;
+  width: 9px; height: 9px;
+  transform: translateX(-50%) rotate(45deg);
+  background: color-mix(in srgb, var(--primary) 14%, var(--surface-container));
+  border-top: 1px solid color-mix(in srgb, var(--primary) 25%, transparent);
+  border-left: 1px solid color-mix(in srgb, var(--primary) 25%, transparent);
 }
-.grade-bubble.is-above .grade-bubble__caret { top: auto; bottom: -26px; }
-.grade-bubble.is-open .grade-bubble__caret { animation: grade-fade .16s ease-out .14s both; }
-.grade-bubble[data-tag="brilliant"] .grade-bubble__caret,
-.grade-bubble[data-tag="great"] .grade-bubble__caret,
-.grade-bubble[data-tag="best"] .grade-bubble__caret,
-.grade-bubble[data-tag="inaccuracy"] .grade-bubble__caret,
-.grade-bubble[data-tag="mistake"] .grade-bubble__caret,
-.grade-bubble[data-tag="blunder"] .grade-bubble__caret {
-  color: var(--tag-brilliant);
+.grade-bubble.is-open::after { animation: grade-caret-in .2s ease-out .13s both; }
+.grade-bubble.is-above::before { top: auto; bottom: -10px; }
+.grade-bubble.is-above::after {
+  top: auto; bottom: -14.5px;
+  border-top: 0; border-left: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--primary) 25%, transparent);
+  border-right: 1px solid color-mix(in srgb, var(--primary) 25%, transparent);
 }
-.grade-bubble[data-tag="great"] .grade-bubble__caret     { color: var(--tag-great); }
-.grade-bubble[data-tag="best"] .grade-bubble__caret      { color: var(--tag-best); }
-.grade-bubble[data-tag="inaccuracy"] .grade-bubble__caret{ color: var(--tag-inaccuracy); }
-.grade-bubble[data-tag="mistake"] .grade-bubble__caret   { color: var(--tag-mistake); }
-.grade-bubble[data-tag="blunder"] .grade-bubble__caret   { color: var(--tag-blunder); }
 .grade-bubble__head { font-weight: 600; }
-.grade-bubble__head .grade-bubble__glyph { margin-right: 2px; }
+.grade-bubble__glyph { margin-right: 2px; }
 .grade-bubble__drop { font-weight: 500; color: var(--on-surface-variant); }
 .grade-bubble[data-tag="brilliant"] .grade-bubble__head,
 .grade-bubble[data-tag="great"] .grade-bubble__head,
@@ -605,17 +598,19 @@
 .grade-bubble[data-tag="mistake"] .grade-bubble__head   { color: var(--tag-mistake); }
 .grade-bubble[data-tag="blunder"] .grade-bubble__head   { color: var(--tag-blunder); }
 .grade-bubble__sf, .grade-bubble__fix {
+  margin-top: 4px;
+  font-size: .8rem;
   color: var(--on-surface-variant);
   word-break: break-word;
 }
 .grade-bubble__fix { color: var(--on-surface); }
-.grade-bubble.is-open .grade-bubble__head,
-.grade-bubble.is-open .grade-bubble__sf,
-.grade-bubble.is-open .grade-bubble__fix { animation: grade-fade .18s ease-out .12s both; }
 
-@keyframes grade-rule {
+@keyframes grade-strip {
   from { transform: scaleX(0); }
 }
-@keyframes grade-fade {
+@keyframes grade-pop {
+  from { opacity: 0; transform: translateY(-5px) scale(.96); }
+}
+@keyframes grade-caret-in {
   from { opacity: 0; }
 }
