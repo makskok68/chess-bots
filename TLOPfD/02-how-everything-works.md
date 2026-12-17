@@ -3,9 +3,25 @@
 Простое описание принципов: сервер, боты, комментаторы, фронт. Без повторов и излишеств.
 Уровни сложности и их таблица — в [01-difficulties.md](01-difficulties.md).
 
-## Сервер (`app.py`)
+## Сервер (`app.py` + `server/`)
 
-Flask-приложение. Состояние всего:
+Точка входа — тонкий `app.py`: создаёт Flask, регистрирует роуты из `server/routes.py`,
+запускает `load_bots()`/`load_commentators()`. Вся логика живёт в пакете `server/`:
+
+- `server/config.py` — пути (BASE, HTML_DIR, BOTS_DIR, BB_DIR, GAMES_DIR…) и константы
+  (таймауты, `BB_DEFAULT_LEVELS`, `UCI_RE`);
+- `server/loaders.py` — загрузка `.bpy`/extension-модулей, sha256, вытаскивание UCI из вывода;
+- `server/engines.py` — UCI-handshake, UCI/argv/module-caller'ы, `_detect_bb_kind`;
+- `server/bots.py` — реестр bb.json, загрузка бинарников и `.bpy`, списки ботов/комментаторов,
+  `_call_bot`/`try_bot_move`; здесь живут состояния `_bots` и `_commentators`;
+- `server/commentary.py` — контекст комментатора, воркер в потоке и вся sugar mommy
+  (`_GIFT_PIECE_VALUES`, подарки, капризы);
+- `server/games.py` — партии: создание/сохранение/восстановление, `apply_move`,
+  `bot_move`, `advance`, состояние `_games`;
+- `server/routes.py` — все HTTP-роуты (`register_routes(app)`).
+
+Цикл `games ↔ commentary` разорван: `apply_move` импортирует комментаторское лениво,
+внутри себя. Flask-приложение. Состояние всего:
 
 - **Партии** хранятся в `games/<id>.json`: FEN, история ходов, конфиг сторон, комментарии.
   `GET /api/games` — список, `GET /api/game/<gid>` — партия (сервер восстанавливает позицию
@@ -151,7 +167,7 @@ PvP — игра против противника, PvB — Brain, Избира�
   повторение.
 - Уровень движок заявляет сам: при handshake печатает `id level Impossible`
   (нестандартный UCI-токен, сервер читает, чужие GUI игнорируют). Приоритет
-  уровня: реестр bb.json → `id level` → `BB_DEFAULT_LEVELS` в app.py.
+  уровня: реестр bb.json → `id level` → `BB_DEFAULT_LEVELS` в `server/config.py`.
   Сборка как у extra-hard: `make` + `make install`; на Termux —
   `make CXX=clang++ install`.
 
@@ -172,7 +188,7 @@ PvP — игра против противника, PvB — Brain, Избира�
 - «Токсичная Бывшая» (test2-v1): пулы реплик внутри `bpy/bcpy/test2-v1.bpy`,
   категории die→`blunder_{h|b}`, stupid→`inaccuracy_{h|b}`, praise→`good`,
   mate→`mate_found`, плюс детект пропущенного мата в 1 → `mate_missed_{h|b}`.
-- **Sugar mommy** (`SUGAR_MOMMY=True` в боте, серверная механика в `app.py`):
+- **Sugar mommy** (`SUGAR_MOMMY=True` в боте, серверная механика в `server/commentary.py`):
   если человек теряет материал −9+ → покупает ферзя; −20+ → восстанавливает ВСЕ
   потерянные фигуры; −25+ → покупает победу. Отдельный каприз (~15%, кулдаун
   30 плей) — переставляет две фигуры бота (валидность доски проверяется).
