@@ -96,6 +96,32 @@ void multi_judge(Board& board, const Line& line, Color us, int& v) {
 
 }  // namespace
 
+// Последний вдох: даже Multi не построил ветку — один взгляд Alpha-Beta
+// на корень, без итераций, пула и случайности. Ход, который меньше всего
+// кончится катастрофой.
+RootResult multi_last_breath(Board& board) {
+    Movelist ml;
+    movegen::legalmoves(ml, board);
+    Color us = board.sideToMove();
+    Move best{};
+    int bestv = -INF;
+    for (int i = 0; i < ml.size(); ++i) {
+        int v;
+        board.makeMove(ml[i]);
+        if (is_checkmate_after(board)) {
+            v = (board.sideToMove() == us) ? -MATE_SCORE : MATE_SCORE;
+        } else {
+            v = alpha_beta(board, us, DEPTH - 1, -INF, INF);
+        }
+        board.unmakeMove(ml[i]);
+        if (v > bestv) {
+            bestv = v;
+            best = ml[i];
+        }
+    }
+    return {uci::moveToUci(best), bestv};
+}
+
 bool multi_review(Board& board, std::vector<Line>& lines, std::mt19937& rng,
                   long long deadline_ms, const std::function<long long()>& elapsed_ms) {
     (void)rng;

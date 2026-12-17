@@ -9,7 +9,7 @@
 //      половины) и сохранение набора в кеш планов.
 // Бюджет — 5 секунд на все про все: PvE 35%, PvP 30%, Strategy 15%,
 // Risk 10%, планы и спор — остальное. Когда ветки не сложились —
-// обычный поиск (search.cpp, pick_one).
+// последний вдох — multi.cpp (Alpha-Beta по корню).
 
 #include <algorithm>
 #include <chrono>
@@ -33,6 +33,7 @@ RootResult go(Board& board, std::mt19937& rng, long long movetime_ms, int max_de
     };
 
     // 5 секунд на все про все (или меньше, если сервер попросил).
+    (void)max_depth;  // отдельного поиска больше нет — глубина живёт в Multi
     const long long budget =
         (movetime_ms > 0 && movetime_ms < BUDGET_MS) ? movetime_ms : BUDGET_MS;
     auto stage = [&](int pct) { return budget * pct / 100; };
@@ -176,27 +177,19 @@ RootResult go(Board& board, std::mt19937& rng, long long movetime_ms, int max_de
         return {uci::moveToUci(chosen->seq[0]), chosen->score};
     }
 
-    // Обычный PvE/PvP модуль: когда ветки не сложились (мало кандидатов,
-    // дедлайн конвейера) — итеративное углубление с пулом лучших.
-    RootResult result{"", 0};
-    for (int d = 1; d <= max_depth; ++d) {
-        if (elapsed_ms() > budget) break;
-        RootResult r = pick_one(board, rng, d);
-        if (r.uci.empty()) break;
-        result = r;
-        const long long elapsed = elapsed_ms();
-        const int score = r.best_score;
-        if (std::getenv("SEE_DBG"))
-            std::cout << "dbg pick " << r.uci << " src поиск\n";
-        if (score > MATE_SCORE / 2) {
-            std::cout << "info depth " << d << " score mate 1 time " << elapsed << "\n";
-        } else {
-            std::cout << "info depth " << d << " score cp " << score
-                      << " time " << elapsed << "\n";
-        }
-        if (elapsed > budget / 2) break;
+    // Всё бессильно, Multi веток не дал — его последний вдох: один
+    // взгляд Alpha-Beta на корень. Никакого отдельного рефлекса больше нет.
+    const RootResult r = multi_last_breath(board);
+    if (std::getenv("SEE_DBG"))
+        std::cout << "dbg pick " << r.uci << " src Multi\n";
+    if (r.best_score > MATE_SCORE / 2) {
+        std::cout << "info depth " << DEPTH << " score mate 1 time "
+                  << elapsed_ms() << "\n";
+    } else {
+        std::cout << "info depth " << DEPTH << " score cp " << r.best_score
+                  << " time " << elapsed_ms() << "\n";
     }
-    return result;
+    return r;
 }
 
 }  // namespace se

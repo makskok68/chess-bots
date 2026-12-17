@@ -1,7 +1,8 @@
-// See (¿¿¿) — поиск: alpha_beta с TT-кешем, move_strength, обычный
-// PvE/PvP-фолбэк pick_one (пул лучших в окне POOL_WINDOW), сортировка
-// ходов (mvv-lva + шахи), бонусы стратегии. Кеши чистятся на каждом
-// go / ucinewgame — это поиск, не кеш планов (plan_cache.cpp).
+// See (¿¿¿) — поиск: alpha_beta с TT-кешем, move_strength, сортировка
+// ходов (mvv-lva + шахи), бонусы стратегии. Отдельного фолбэка больше
+// нет: Alpha-Beta живёт в Multi (последняя надежда) и в суб-оценщиках.
+// Кеши чистятся на каждом go / ucinewgame — это поиск, не кеш планов
+// (plan_cache.cpp).
 #include <algorithm>
 #include <unordered_map>
 #include <vector>
@@ -226,68 +227,6 @@ int move_strength(Board& board, Move m, Color perspective, int depth) {
     }
     board.unmakeMove(m);
     return s;
-}
-
-RootResult pick_one(Board& board, std::mt19937& rng, int depth) {
-    Movelist ml;
-    movegen::legalmoves(ml, board);
-    if (ml.empty()) return {"", 0};
-
-    Color our = board.sideToMove();
-
-    std::vector<int> raws;
-    raws.reserve(ml.size());
-    for (int i = 0; i < ml.size(); ++i) raws.push_back(score_risk(board, ml[i]));
-    std::vector<std::pair<Move, int>> allowed;  // move, raw risk
-    for (int i = 0; i < ml.size(); ++i) {
-        if (raws[i] <= RISK_CAP)
-            allowed.emplace_back(ml[i], raws[i]);
-    }
-    if (allowed.empty()) {
-        std::vector<int> idx(ml.size());
-        for (int i = 0; i < (int)idx.size(); ++i) idx[i] = i;
-        std::stable_sort(idx.begin(), idx.end(),
-                         [&](int a, int b) { return raws[a] < raws[b]; });
-        int take = std::min<int>(5, static_cast<int>(idx.size()));
-        for (int i = 0; i < take; ++i) allowed.emplace_back(ml[idx[i]], raws[idx[i]]);
-    }
-
-    struct Entry { Move m; int risk; int strength; };
-    std::vector<Entry> scored;
-    int best = -INF;
-
-    for (const auto& [m, risk] : allowed) {
-        board.makeMove(m);
-        int strength;
-        if (is_checkmate_after(board)) {
-            strength = MATE_SCORE;
-        } else {
-            int a = (best > -INF) ? best - ALPHA_MARGIN : -INF;
-            strength = alpha_beta(board, our, depth - 1, a, INF);
-            if (strength <= a) {
-                // fail-low: истинное значение <= best-21, в пул не попадает
-                board.unmakeMove(m);
-                continue;
-            }
-        }
-        board.unmakeMove(m);
-        strength += strategy_bonus(board, m, 1);
-        strength -= risk / RISK_PENALTY;
-        scored.push_back({m, risk, strength});
-        if (strength > best) best = strength;
-    }
-
-    if (scored.empty()) return {"", 0};
-
-    std::vector<Entry> top;
-    for (const auto& e : scored)
-        if (e.strength >= best - POOL_WINDOW) top.push_back(e);
-    std::stable_sort(top.begin(), top.end(),
-                     [](const Entry& a, const Entry& b) { return a.risk < b.risk; });
-    int pool = std::max(1, static_cast<int>(top.size()) / 2);
-
-    std::uniform_int_distribution<int> dist(0, pool - 1);
-    return {uci::moveToUci(top[dist(rng)].m), best};
 }
 
 }  // namespace se

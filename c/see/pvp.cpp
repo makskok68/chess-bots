@@ -130,6 +130,7 @@ void pvp_extend(Board& board, std::vector<Line>& lines, const std::vector<Note>&
 bool pvp_take_all(Board& board, std::vector<Line>& lines, const std::vector<Note>& anti,
                   const Directive& dir, long long deadline_ms,
                   const std::function<long long()>& elapsed_ms) {
+    (void)dir;  // захват — всегда полный остаток ветки, директива не делит
     Color us = board.sideToMove();
     Movelist ml;
     movegen::legalmoves(ml, board);
