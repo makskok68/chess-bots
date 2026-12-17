@@ -482,7 +482,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Enter' || e.key === ' ') ritualClick();
 });
 forgetBtn.addEventListener('click', () => {
-  progress = { eaten: 0, flipped: [] };
+  progress = { eaten: 0, flipped: [], reaped: [] };
   saveProgress();
   renderQMarks();
   renderRing(false);

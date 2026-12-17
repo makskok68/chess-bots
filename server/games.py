@@ -52,6 +52,7 @@ def state(g):
         "turn": "white" if b.turn else "black",
         "history": g["history_san"],
         "history_annotated": _annotated(g),
+        "history_tags": list(g.get("history_tags") or []),
         "white": g["white"],
         "black": g["black"],
         "status": g["status"],

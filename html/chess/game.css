@@ -507,3 +507,107 @@
 .see-attempt.is-rematch:hover { box-shadow: var(--elev-2); }
 .see-attempt.is-rematch:active { transform: translateX(-50%) scale(.97); }
 .see-attempt[hidden] { display: none; }
+
+/* ===== Метки ходов (цена хода, механика Chess.com) ===== */
+.history__ply.is-clickable { cursor: pointer; }
+.history__ply.is-tag--brilliant { color: var(--tag-brilliant); box-shadow: inset 0 0 0 1.5px var(--tag-brilliant); }
+.history__ply.is-tag--great     { color: var(--tag-great);     box-shadow: inset 0 0 0 1.5px var(--tag-great); }
+.history__ply.is-tag--best      { color: var(--tag-best);      box-shadow: inset 0 0 0 1.5px var(--tag-best); }
+.history__ply.is-tag--inaccuracy{ color: var(--tag-inaccuracy);box-shadow: inset 0 0 0 1.5px var(--tag-inaccuracy); }
+.history__ply.is-tag--mistake   { color: var(--tag-mistake);   box-shadow: inset 0 0 0 1.5px var(--tag-mistake); }
+.history__ply.is-tag--blunder   { color: var(--tag-blunder);   box-shadow: inset 0 0 0 1.5px var(--tag-blunder); }
+.history__ply.is-last.is-tag--brilliant,
+.history__ply.is-last.is-tag--great,
+.history__ply.is-last.is-tag--best,
+.history__ply.is-last.is-tag--inaccuracy,
+.history__ply.is-last.is-tag--mistake,
+.history__ply.is-last.is-tag--blunder {
+  color: #fff;
+  box-shadow: none;
+}
+.history__ply.is-last.is-tag--brilliant { background: var(--tag-brilliant); }
+.history__ply.is-last.is-tag--great     { background: var(--tag-great); }
+.history__ply.is-last.is-tag--best      { background: var(--tag-best); }
+.history__ply.is-last.is-tag--inaccuracy{ background: var(--tag-inaccuracy); }
+.history__ply.is-last.is-tag--mistake   { background: var(--tag-mistake); }
+.history__ply.is-last.is-tag--blunder   { background: var(--tag-blunder); }
+
+.grade-pill {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 90;
+  max-width: calc(100vw - 140px);
+  padding: 9px 18px;
+  border-radius: 999px;
+  background: var(--surface-container);
+  color: var(--on-surface);
+  border: 1.5px solid var(--outline-variant);
+  font-size: .92rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: var(--elev-2);
+  pointer-events: none;
+  animation: grade-pop .22s ease;
+}
+.grade-pill.is-out { opacity: 0; transition: opacity .3s ease; }
+.grade-pill[data-tag="brilliant"]  { color: var(--tag-brilliant); border-color: var(--tag-brilliant); }
+.grade-pill[data-tag="great"]      { color: var(--tag-great);     border-color: var(--tag-great); }
+.grade-pill[data-tag="inaccuracy"] { color: var(--tag-inaccuracy);border-color: var(--tag-inaccuracy); }
+.grade-pill[data-tag="mistake"]    { color: var(--tag-mistake);   border-color: var(--tag-mistake); }
+.grade-pill[data-tag="blunder"]    { color: #fff; background: var(--tag-blunder); border-color: var(--tag-blunder); }
+
+.grade-card {
+  position: fixed;
+  left: 12px;
+  right: 80px;
+  bottom: 16px;
+  z-index: 105;
+  background: var(--surface-container);
+  color: var(--on-surface);
+  border: 1.5px solid var(--outline-variant);
+  border-radius: var(--radius-m);
+  padding: 12px 16px;
+  box-shadow: var(--elev-3);
+  cursor: pointer;
+  animation: grade-pop .2s ease;
+}
+.grade-card__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  font-size: .95rem;
+}
+.grade-card__glyph { font-size: 1.15rem; }
+.grade-card__drop { color: var(--on-surface-variant); font-weight: 500; }
+.grade-card[data-tag="brilliant"] .grade-card__glyph,
+.grade-card[data-tag="great"] .grade-card__glyph,
+.grade-card[data-tag="best"] .grade-card__glyph,
+.grade-card[data-tag="inaccuracy"] .grade-card__glyph,
+.grade-card[data-tag="mistake"] .grade-card__glyph,
+.grade-card[data-tag="blunder"] .grade-card__glyph {
+  color: var(--tag-brilliant);
+}
+.grade-card[data-tag="great"] .grade-card__glyph     { color: var(--tag-great); }
+.grade-card[data-tag="best"] .grade-card__glyph      { color: var(--tag-best); }
+.grade-card[data-tag="inaccuracy"] .grade-card__glyph{ color: var(--tag-inaccuracy); }
+.grade-card[data-tag="mistake"] .grade-card__glyph   { color: var(--tag-mistake); }
+.grade-card[data-tag="blunder"] .grade-card__glyph   { color: var(--tag-blunder); }
+.grade-card__sf, .grade-card__fix {
+  margin-top: 6px;
+  font-size: .8rem;
+  line-height: 1.35;
+  color: var(--on-surface-variant);
+  font-family: "Roboto Mono", ui-monospace, monospace;
+  word-break: break-word;
+}
+.grade-card__fix { color: var(--on-surface); }
+
+@keyframes grade-pop {
+  from { opacity: 0; transform: translateX(var(--grade-x, -50%)) translateY(-8px); }
+}
+.grade-card { --grade-x: 0; }

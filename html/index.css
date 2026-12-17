@@ -7,6 +7,13 @@
   --elev-1: 0 1px 2px rgba(0,0,0,.3), 0 1px 3px 1px rgba(0,0,0,.15);
   --elev-2: 0 1px 2px rgba(0,0,0,.3), 0 2px 6px 2px rgba(0,0,0,.15);
   --elev-3: 0 4px 8px 3px rgba(0,0,0,.15), 0 1px 3px rgba(0,0,0,.3);
+  /* метки ходов: палитра цены хода, одинакова во всех темах */
+  --tag-brilliant: #26c2a3;
+  --tag-great: #6299d8;
+  --tag-best: #7fae54;
+  --tag-inaccuracy: #e8b323;
+  --tag-mistake: #e8935a;
+  --tag-blunder: #fa412d;
 }
 
 [data-theme="light-purple"] {

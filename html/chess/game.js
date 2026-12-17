@@ -1,6 +1,9 @@
 /* ================== Параметры ================== */
 const gameId = new URLSearchParams(location.search).get('id');
-if (!gameId) location.href = '/';
+if (!gameId) {
+  location.replace('/');
+  throw new Error('нет партии в адресе');
+}
 
 const boardEl   = document.getElementById('board');
 const historyEl = document.getElementById('history');
@@ -21,7 +24,7 @@ let initialLoad = true;
 let selectedSquare = null;
 let legalMoves = [];
 let pendingPromotion = null;
-let lastHistoryLen = -1;
+let lastHistoryKey = null;
 let pollTimer = null;
 
 let chatCloseTimer = null;
@@ -280,10 +283,95 @@ function updateChip() {
 }
 
 /* ================== История ================== */
+/* Метки ходов: цена хода от серверного анализа. Плашка после хода,
+   тап по ходу в истории — объяснение (версия рыбы, правка вторички). */
+const TAG_INFO = {
+  brilliant:  { label: 'Блестящий ход' },
+  great:      { label: 'Единственный ход' },
+  best:       { label: 'Лучший ход' },
+  excellent:  { label: 'Хороший ход' },
+  inaccuracy: { label: 'Неточность' },
+  mistake:    { label: 'Ошибка' },
+  blunder:    { label: 'Зевок' },
+  forced:     { label: 'Вынужденный' },
+};
+const TAG_PILL = ['brilliant', 'great', 'inaccuracy', 'mistake', 'blunder'];
+
+const gradePill = document.getElementById('gradePill');
+const gradeCard = document.getElementById('gradeCard');
+let gradePillTimer = null;
+let gradeCardTimer = null;
+
+function tagText(t) { return t.glyph ? t.san + t.glyph : t.san; }
+
+function showGradePill(tag) {
+  if (!gradePill) return;
+  const info = TAG_INFO[tag.tag];
+  if (!info) return;
+  gradePill.textContent = `${tag.glyph} ${info.label}`;
+  gradePill.dataset.tag = tag.tag;
+  gradePill.classList.remove('is-out');
+  gradePill.hidden = false;
+  void gradePill.offsetWidth;
+  clearTimeout(gradePillTimer);
+  gradePillTimer = setTimeout(() => {
+    gradePill.classList.add('is-out');
+    gradePillTimer = setTimeout(() => { gradePill.hidden = true; }, 320);
+  }, 2600);
+}
+
+function showGradeCard(tag) {
+  if (!gradeCard) return;
+  clearTimeout(gradeCardTimer);
+  const info = TAG_INFO[tag.tag] || { label: tag.tag };
+  const drop = typeof tag.drop_wp === 'number' && tag.drop_wp !== 0
+    ? (tag.drop_wp > 0 ? `−${tag.drop_wp}%` : `+${Math.abs(tag.drop_wp)}%`)
+    : '';
+  gradeCard.innerHTML = '';
+  gradeCard.dataset.tag = tag.tag;
+  const head = document.createElement('div');
+  head.className = 'grade-card__head';
+  const g = document.createElement('span');
+  g.className = 'grade-card__glyph';
+  g.textContent = tag.glyph || '·';
+  const t = document.createElement('span');
+  t.textContent = info.label;
+  head.append(g, t);
+  if (drop) {
+    const d = document.createElement('span');
+    d.className = 'grade-card__drop';
+    d.textContent = drop;
+    head.appendChild(d);
+  }
+  gradeCard.appendChild(head);
+  if (tag.sf) {
+    const sf = document.createElement('div');
+    sf.className = 'grade-card__sf';
+    sf.textContent = 'рыба: ' + tag.sf;
+    gradeCard.appendChild(sf);
+  }
+  if (tag.fix) {
+    const fx = document.createElement('div');
+    fx.className = 'grade-card__fix';
+    fx.textContent = tag.fix;
+    gradeCard.appendChild(fx);
+  }
+  gradeCard.hidden = false;
+  gradeCardTimer = setTimeout(() => { gradeCard.hidden = true; }, 6000);
+}
+
+if (gradeCard) gradeCard.addEventListener('click', () => {
+  clearTimeout(gradeCardTimer);
+  gradeCard.hidden = true;
+});
+
 function renderHistory() {
   const list = (state && state.history) || [];
-  if (list.length === lastHistoryLen) return;
-  lastHistoryLen = list.length;
+  const tags = (state && state.history_tags) || [];
+  const usable = tags.length === list.length;
+  const key = list.length + ':' + (usable ? 't' : 'r');
+  if (key === lastHistoryKey) return;
+  lastHistoryKey = key;
 
   historyEl.innerHTML = '';
   list.forEach((san, i) => {
@@ -295,8 +383,16 @@ function renderHistory() {
     }
     const ply = document.createElement('span');
     ply.className = 'history__ply';
+    const tag = usable ? tags[i] : null;
+    if (tag && tag.tag && tag.tag !== 'forced' && tag.tag !== 'excellent') {
+      ply.classList.add('is-tag--' + tag.tag);
+    }
+    if (tag && tag.tag) {
+      ply.classList.add('is-clickable');
+      ply.addEventListener('click', () => showGradeCard(tag));
+    }
     if (i === list.length - 1) ply.classList.add('is-last');
-    ply.textContent = san;
+    ply.textContent = tag ? tagText(tag) : san;
     historyEl.appendChild(ply);
   });
   historyEl.scrollLeft = historyEl.scrollWidth;
@@ -528,8 +624,15 @@ function movesFrom(idx) {
 }
 
 async function sendMove(uci) {
+  const prevSelected = selectedSquare;
+  const prevLegal = legalMoves;
   selectedSquare = null;
   legalMoves = [];
+  const restore = () => {
+    selectedSquare = prevSelected;
+    legalMoves = prevLegal;
+    draw();
+  };
   try {
     const res = await fetch(`/api/game/${gameId}/move`, {
       method: 'POST',
@@ -539,13 +642,13 @@ async function sendMove(uci) {
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
       addToast('Ошибка: ' + (err.error || res.statusText));
-      draw();
+      restore();
       return;
     }
     applyState(await res.json());
   } catch (e) {
     addToast('Сетевая ошибка: ' + e.message);
-    draw();
+    restore();
   }
 }
 
@@ -634,6 +737,12 @@ function applyState(s) {
   state = s;
   noteMoves(prevLen, s.history.length);
   if (firstState || s.history.length !== prevLen) refreshComments();
+
+  if (s.history.length > prevLen && s.history_tags
+      && s.history_tags.length === s.history.length) {
+    const last = s.history_tags[s.history.length - 1];
+    if (last && TAG_PILL.includes(last.tag) && !firstState) showGradePill(last);
+  }
 
   if (state.status !== 'playing' || state.turn !== myColor()) {
     selectedSquare = null;
