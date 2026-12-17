@@ -112,7 +112,11 @@ bool pve_build(Board& board, std::vector<Line>& lines, const std::vector<Note>& 
         if (kr > KING_RISK_CAP) continue;
         cands.push_back({m, tag, r, cand_score(board, m, tag, r, us, units_before)});
     }
-    if (static_cast<int>(cands.size()) < DEV_MIN_BRANCH) return false;
+    // Аварийный каркас: в горячей позиции фильтры выбраковывают почти всё.
+    // Пасовать фолбэку — терять личность: PvE строит хотя бы 2-ply
+    // (ход + ответ) и отдаёт конвейеру — PvP достроит битву, Strategy оценит.
+    const bool emergency = static_cast<int>(cands.size()) < DEV_MIN_BRANCH;
+    if (cands.empty()) return false;
 
     std::stable_sort(cands.begin(), cands.end(),
                      [](const Cand& a, const Cand& b) { return a.score > b.score; });
@@ -124,7 +128,7 @@ bool pve_build(Board& board, std::vector<Line>& lines, const std::vector<Note>& 
         Line line;
         line.seq.push_back(c.m);
         line.tags.push_back(c.tag);
-        fill_line(board, line, us, anti, dir.pve);
+        fill_line(board, line, us, anti, emergency ? 2 : dir.pve);
         const int n = static_cast<int>(line.seq.size());
         line_replay(board, line, n);
         const Verdict v = audit_position(board, us);
