@@ -101,6 +101,16 @@ void risk_review(Board& board, std::vector<Line>& lines, std::mt19937& rng,
         const int risk = scan_risk(board, line, us, mate_threat);
         line.score -= risk;
 
+        // Зелёный момент: ветка чиста от риска — Risk подтверждает её
+        // ключевой ход (стратег-метка может уже стоять, дубль снимется).
+        if (risk < RISK_GREEN && !mate_threat) {
+            int at = -1;
+            for (int i = 0; i < static_cast<int>(line.tags.size()); ++i)
+                if (line.tags[i] == SEG_ATTACK) { at = i; break; }
+            const int key = (at >= 0) ? 2 * at : 0;
+            green_push(line, line.seq[key], (at >= 0) ? SEG_ATTACK : SEG_DEV);
+        }
+
         // Точечные пометки: каждый рискованный наш ход — своя, с виновником.
         int worst_ply = -1, worst_val = -1;
         for (int i = 0; i < static_cast<int>(line.ply_risk.size()); i += 2) {

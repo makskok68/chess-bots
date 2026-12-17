@@ -37,6 +37,15 @@ constexpr int POOL_WINDOW   = 20;
 constexpr int ALPHA_MARGIN  = 21;
 constexpr int RISK_PENALTY  = 4;
 
+// Зелёные моменты: Strategy/Risk отмечают особо удачные ходы принятых
+// веток. Кеш переживает ими смерть плана: следующий план растёт из
+// признанного хорошего, а не строится с нуля.
+constexpr int GREEN_MAX      = 2;   // меток на ветку — не свалка
+constexpr int GREEN_KEEP     = 8;   // пул переживших ходы зелёных моментов
+constexpr int GREEN_SEEDS    = 2;   // зелёных каркасов за ход — не больше
+constexpr int STRAT_GREEN    = 100; // приёмка с этой цены — зелёная метка
+constexpr int RISK_GREEN     = 150; // риск ниже — зелёная метка от Risk
+
 // Бюджет конвейера: 5 секунд на все про все.
 constexpr long long BUDGET_MS   = 5000;
 constexpr int PVE_BUDGET_PCT    = 35;  // PvE + его саб-оценщик и доработка
@@ -98,6 +107,12 @@ struct Note {
     std::string text;
 };
 
+// Зелёный момент: ход + его домен (каким сегментом он был в родной ветке).
+struct GreenSpot {
+    Move move;
+    int domain;        // SEG_DEV / SEG_ATTACK
+};
+
 // Ветка: seq = [наш, ответ, наш, ответ, ...], наши ходы на чётных индексах;
 // tags — метки наших ходов слева направо; ply_risk — точечный риск каждого
 // нашего хода (заполняет Risk, индексы как у seq).
@@ -109,6 +124,7 @@ struct Line {
     std::vector<Note> notes;
     bool disputed = false;   // Risk вернул, Стратег не согласен — суд у Eval
     const char* src = "PvE"; // кто положил первый ход ветки (авторство)
+    std::vector<GreenSpot> green;  // зелёные моменты: что тут признано хорошим
 };
 
 struct RootResult {
@@ -162,6 +178,7 @@ bool is_developing(Board& board, Move m, Color us);
 Move best_reply(Board& board, Color perspective);   // лучший ход стороны хода против perspective
 Move best_attack(Board& board, Color us);           // лучший взятие/шах
 bool is_forbidden(const std::vector<Note>& anti, int domain, Move m);
+void green_push(Line& line, Move m, int domain);  // отметить зелёный момент
 void line_replay(Board& board, const Line& line, int plies);    // применить первые plies ходов
 int line_final_eval(Board& board, const Line& line, Color us);  // eval конца линии
 

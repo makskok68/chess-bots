@@ -89,6 +89,15 @@ void strategy_review(Board& board, std::vector<Line>& lines,
                                       : pve_rework_dev(board, line, line.notes, "Strat");
             if (fixed) score = line_final_eval(board, line, us) - weak / 4;
         }
+        // Зелёный момент: ветка принята хорошо — её ключевой ход
+        // (первая атака, иначе первый ход развития) в панотеку.
+        if (score >= STRAT_GREEN) {
+            int at = -1;
+            for (int i = 0; i < static_cast<int>(line.tags.size()); ++i)
+                if (line.tags[i] == SEG_ATTACK) { at = i; break; }
+            const int ply = (at >= 0) ? 2 * at : 0;
+            green_push(line, line.seq[ply], (at >= 0) ? SEG_ATTACK : SEG_DEV);
+        }
         line.score = score;
     }
 

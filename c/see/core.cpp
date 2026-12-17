@@ -331,6 +331,13 @@ bool is_forbidden(const std::vector<Note>& anti, int domain, Move m) {
 
 // Применяет первые plies ходов линии (не больше длины); отмотку делает
 // вызывающий, либо line_final_eval, если нужен только eval конца.
+void green_push(Line& line, Move m, int domain) {
+    if (static_cast<int>(line.green.size()) >= GREEN_MAX) return;
+    for (const GreenSpot& g : line.green)
+        if (g.move == m) return;
+    line.green.push_back({m, domain});
+}
+
 void line_replay(Board& board, const Line& line, int plies) {
     const int n = std::min<int>(plies, static_cast<int>(line.seq.size()));
     for (int i = 0; i < n; ++i) board.makeMove(line.seq[i]);
