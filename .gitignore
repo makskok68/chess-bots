@@ -14,6 +14,7 @@ c/**/*.bb
 c/*/extra-hard
 c/*/not-impossible
 c/see/see
+c/see/see_psych.cache*
 c/impossible/impossible
 c/extra-impossible/extra-impossible
 c/slay/slay

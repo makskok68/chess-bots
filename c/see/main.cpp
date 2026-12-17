@@ -26,8 +26,10 @@
 
 using namespace se;
 
-int main() {
+int main(int argc, char** argv) {
     std::ios::sync_with_stdio(false);
+
+    psych_cache_init(argc > 0 && argv[0] ? argv[0] : "");
 
     std::mt19937 rng(std::random_device{}());
     Board board;  // стартовая позиция
@@ -68,6 +70,7 @@ int main() {
         } else if (cmd == "ucinewgame") {
             clear_caches();
             plan_cache_clear();
+            psych_cache_clear();
         } else if (cmd == "position") {
             size_t i = 1;
             try {

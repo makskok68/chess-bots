@@ -225,6 +225,8 @@ void psych_observe(const std::string& base_fen, const std::vector<std::string>& 
                    const std::function<long long()>& elapsed_ms);
 const PsychProfile& psych_profile();
 Move psych_reply(Board& board, Color perspective);  // ответ абонента по модели
+void psych_cache_init(const std::string& argv0);    // путь кеша: рядом с бинарником
+void psych_cache_clear();                           // ucinewgame: профиль сгорает
 
 // ---- Саб-оценщики (audit.cpp) ----
 struct Verdict {

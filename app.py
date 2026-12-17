@@ -142,7 +142,7 @@ def _uci_handshake(path, timeout=BB_TEST_TIMEOUT):
     return ok, name, level
 
 def _make_uci_caller(path, movetime_ms=DEFAULT_MOVETIME):
-    def call(fen):
+    def call(fen, history=None):
         proc = subprocess.Popen(
             [str(path)],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -158,7 +158,13 @@ def _make_uci_caller(path, movetime_ms=DEFAULT_MOVETIME):
                 if line.strip() == "uciok":
                     break
 
-            proc.stdin.write(f"position fen {fen}\n")
+            # Партии идут со стандартной позиции: историю отдаём как
+            # `position startpos moves ...` — так движки видят партию,
+            # а не только текущий FEN (нужно Psychopath'у See).
+            if history:
+                proc.stdin.write(f"position startpos moves {' '.join(history)}\n")
+            else:
+                proc.stdin.write(f"position fen {fen}\n")
             proc.stdin.write(f"go movetime {int(movetime_ms)}\n")
             proc.stdin.flush()
 
@@ -415,9 +421,9 @@ def commentator_list():
 
 # ---------- ход бота ----------
 
-def _call_bot(entry, fen):
+def _call_bot(entry, fen, history=None):
     if entry.get("type") == "bin":
-        return entry["call"](fen)
+        return entry["call"](fen, history)
     return entry["module"].pick_move(fen)
 
 
@@ -425,9 +431,10 @@ def try_bot_move(bot_key, board):
     entry = _bots.get(bot_key)
     if not entry:
         return None
+    history = [m.uci() for m in board.move_stack]
     for _ in range(BOT_MAX_ATTEMPTS):
         try:
-            uci = _call_bot(entry, board.fen())
+            uci = _call_bot(entry, board.fen(), history)
             move = chess.Move.from_uci(str(uci))
             if move in board.legal_moves:
                 return move
