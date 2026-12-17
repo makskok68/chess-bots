@@ -12,7 +12,7 @@ SRC      := main.cpp
 OBJ      := $(SRC:.cpp=.o)
 DEP      := $(OBJ:.o=.d)
 
-CPPFLAGS += -MMD -MP
+CPPFLAGS += -MMD -MP -I../include
 
 ifeq ($(LTO),1)
 CXXFLAGS += -flto

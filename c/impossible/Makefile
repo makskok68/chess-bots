@@ -4,6 +4,9 @@ CXX      ?= g++
 CXXFLAGS ?= -std=c++17 -O3 -march=native -flto -Wall -Wextra -Wpedantic
 LDFLAGS  ?= -flto
 
+# Общая chess-library теперь одна, в c/include/
+CPPFLAGS += -I../include
+
 TARGET   := impossible
 SRC      := core.cpp pve.cpp pvp.cpp pvb.cpp main.cpp
 OBJ      := $(SRC:.cpp=.o)
@@ -19,7 +22,7 @@ all: $(TARGET)
 $(TARGET): $(OBJ)
 	$(CXX) $(CXXFLAGS) $(OBJ) -o $@ $(LDFLAGS)
 
-%.o: %.cpp chess.hpp
+%.o: %.cpp ../include/chess.hpp
 	$(CXX) $(CPPFLAGS) -MMD -MP $(CXXFLAGS) -c $< -o $@
 
 # Собрать и положить готовый .bb в bpy/bb/ (сервер подхватит при старте)

@@ -9,9 +9,8 @@ SRC      := main.cpp
 OBJ      := $(SRC:.cpp=.o)
 DEP      := $(OBJ:.o=.d)
 
-# Если chess.hpp лежит в подпапке include/, добавьте путь:
-# CPPFLAGS += -Iinclude
-CPPFLAGS += -MMD -MP
+# Общая chess-library живёт в c/include/
+CPPFLAGS += -MMD -MP -I../include
 
 .PHONY: all clean run debug release
 

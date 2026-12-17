@@ -4,6 +4,9 @@ CXX      ?= g++
 CXXFLAGS ?= -std=c++17 -O3 -march=native -flto -Wall -Wextra -Wpedantic
 LDFLAGS  ?= -flto
 
+# Общая chess-library теперь одна, в c/include/
+CPPFLAGS += -I../include
+
 TARGET   := extra-hard
 SRC      := main.cpp
 OBJ      := $(SRC:.cpp=.o)
