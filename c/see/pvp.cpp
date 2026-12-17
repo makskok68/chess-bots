@@ -123,6 +123,40 @@ void pvp_extend(Board& board, std::vector<Line>& lines, const std::vector<Note>&
     }
 }
 
+// Захват всех ply: PvE в пепелище пасует (кандидатов нет), но Саб PvP
+// сказал «драться можно» — PvP строит ветки сам, с ходу: наш атакующий
+// ход + полный остаток бюджета волнами. Развития в ветках не будет —
+// его в такой позиции уже не спасти, а угроза на столе дороже.
+bool pvp_take_all(Board& board, std::vector<Line>& lines, const std::vector<Note>& anti,
+                  const Directive& dir, long long deadline_ms,
+                  const std::function<long long()>& elapsed_ms) {
+    Color us = board.sideToMove();
+    Movelist ml;
+    movegen::legalmoves(ml, board);
+
+    for (const Move& m : ordered_top(board, ml, BRANCH)) {
+        if (elapsed_ms() > deadline_ms) break;
+        if (is_forbidden(anti, SEG_ATTACK, m)) continue;
+        const int r = score_risk(board, m);
+        if (r > RISK_CAP) continue;
+        Line line;
+        line.src  = "PvP";
+        line.seq.push_back(m);
+        line.tags.push_back(SEG_ATTACK);
+        board.makeMove(m);
+        extend_attack_full(board, line, us, anti, LINE_TOTAL_PLIES - 1);
+        for (int j = static_cast<int>(line.seq.size()) - 1; j >= 0; --j)
+            board.unmakeMove(line.seq[j]);
+        if (line.seq.size() < 2) continue;  // волн не вышло — не ветка
+        line.score -= r / RISK_PENALTY;
+        lines.push_back(std::move(line));
+        if (static_cast<int>(lines.size()) >= BRANCH) break;
+    }
+    std::stable_sort(lines.begin(), lines.end(),
+                     [](const Line& a, const Line& b) { return a.score > b.score; });
+    return !lines.empty();
+}
+
 // Переделка только PvP-части (зовут PvE/Strategy/Risk/Eval): линия
 // укорачивается до первой атаки, битва достраивается заново с учётом
 // анти-пометок и накопленных заметок ветки.

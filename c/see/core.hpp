@@ -82,6 +82,7 @@ constexpr int AUDIT_DEV      = 40;   // конь/слон всё ещё на и�
 constexpr int AUDIT_PAWN     = 35;   // сдвоенная или изолированная пешка
 constexpr int AUDIT_KING     = 30;   // король всё ещё на исходной клетке (не рокировался)
 constexpr int USABLE_MIN     = -200; // PvP-саб: после лучшего ответа хуже — дурит
+constexpr int PVP_TAKEOVER   = 0;    // ниже — PvP сам не рад драться: фолбэку
 constexpr int DEV_ASK_FLOOR  = -80;  // Саб PvE: PvP ответил хуже — «слабо»
 constexpr int STRAT_MIN      = -100; // Саб Strategy: приёмка ниже — на доработку
 constexpr int EVAL_MIN       = 0;    // Sub Eval: судья ниже — ветка не принимается
@@ -271,6 +272,9 @@ int king_risk(const Board& board, Color us);      // опасность коро
 int audit_penalty(const Verdict& v);        // тактический штраф — конвейер (PvE/PvP)
 int audit_penalty_full(const Verdict& v);   // полный штраф: тактика + развитие + структура — приёмка Стратега
 int pvp_ask(Board& board, Color us, int depth);              // «насколько хороша позиция»
+bool pvp_take_all(Board& board, std::vector<Line>& lines, const std::vector<Note>& anti,
+                  const Directive& dir, long long deadline_ms,
+                  const std::function<long long()>& elapsed_ms);  // PvE пасует — PvP забирает все ply
 
 // ---- Конвейер ----
 // pve.cpp — PvE строит ветки; Саб PvE внутри: слабо — переделывает сам.

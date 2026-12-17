@@ -88,6 +88,16 @@ RootResult go(Board& board, std::mt19937& rng, long long movetime_ms, int max_de
                             stage(PVE_BUDGET_PCT + PVP_BUDGET_PCT + STRAT_BUDGET_PCT),
                             elapsed_ms);
         }
+    } else if (pvp_ask(board, board.sideToMove(), 2) >= PVP_TAKEOVER) {
+        // PvE пасует (кандидатов нет), но Саб PvP говорит «драться можно»:
+        // атакующий забирает все ply с ходу — ветки без фундамента.
+        if (pvp_take_all(board, lines, anti, dir,
+                         stage(PVE_BUDGET_PCT + PVP_BUDGET_PCT), elapsed_ms) &&
+            !lines.empty()) {
+            strategy_review(board, lines,
+                            stage(PVE_BUDGET_PCT + PVP_BUDGET_PCT + STRAT_BUDGET_PCT),
+                            elapsed_ms);
+        }
     }
 
     // 3) Слияние и Risk по всем готовым веткам.
