@@ -543,13 +543,23 @@
   color: var(--on-primary-container);
   box-shadow: var(--elev-2);
   cursor: pointer;
-  animation: grade-bubble-in .18s ease-out both;
-  transform-origin: top center;
 }
-.grade-bubble.is-above {
-  animation-name: grade-bubble-in-up;
-  transform-origin: bottom center;
+.grade-bubble.is-open { animation: grade-unfold .5s ease-out both; }
+.grade-bubble.is-above.is-open { animation-name: grade-unfold-up; }
+/* полоска из шторки чата: выезжает от крышки, из неё растёт бабл */
+.grade-bubble.is-open::after {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 4px;
+  border-radius: 3px;
+  background: var(--primary);
+  transform-origin: var(--caret-x, 50%) center;
+  animation: grade-bar .24s ease-out both;
 }
+.grade-bubble[data-tag="brilliant"].is-open::after,
+.grade-bubble[data-tag="blunder"].is-open::after { background: rgba(255,255,255,.55); }
+.grade-bubble.is-above.is-open::after { top: auto; bottom: 0; }
 .grade-bubble::before {
   content: '';
   position: absolute;
@@ -592,9 +602,30 @@
 }
 .grade-bubble__fix { opacity: 1; }
 
-@keyframes grade-bubble-in {
-  from { opacity: 0; transform: translateY(-6px) scale(.92); }
+@keyframes grade-bar {
+  from { transform: scaleX(0); }
 }
-@keyframes grade-bubble-in-up {
-  from { opacity: 0; transform: translateY(6px) scale(.92); }
+@keyframes grade-unfold {
+  0%  { opacity: 0; clip-path: inset(0 0 93% 0); transform: translateY(-6px); }
+  40% { opacity: 1; clip-path: inset(0 0 93% 0); transform: none; }
+  100% { clip-path: inset(0 0 0% 0); transform: none; }
+}
+@keyframes grade-unfold-up {
+  0%  { opacity: 0; clip-path: inset(93% 0 0 0); transform: translateY(6px); }
+  40% { opacity: 1; clip-path: inset(93% 0 0 0); transform: none; }
+  100% { clip-path: inset(0% 0 0 0); transform: none; }
+}
+/* последний ход с меткой прихода слегка пружинит */
+@keyframes ply-pop {
+  0% { transform: scale(.88); }
+  55% { transform: scale(1.07); }
+  100% { transform: none; }
+}
+.history__ply.is-last.is-tag--brilliant,
+.history__ply.is-last.is-tag--great,
+.history__ply.is-last.is-tag--best,
+.history__ply.is-last.is-tag--inaccuracy,
+.history__ply.is-last.is-tag--mistake,
+.history__ply.is-last.is-tag--blunder {
+  animation: ply-pop .32s ease;
 }

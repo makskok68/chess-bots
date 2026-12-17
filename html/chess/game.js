@@ -304,7 +304,10 @@ function tagText(t) { return t.glyph ? t.san + t.glyph : t.san; }
 
 function hideGradeBubble() {
   clearTimeout(gradeBubbleTimer);
-  if (gradeBubble) gradeBubble.hidden = true;
+  if (gradeBubble) {
+    gradeBubble.classList.remove('is-open', 'is-above');
+    gradeBubble.hidden = true;
+  }
 }
 
 function showGradeBubble(tag, origin) {
@@ -362,6 +365,7 @@ function showGradeBubble(tag, origin) {
   const caretX = Math.max(14, Math.min(bw - 14, r.left + r.width / 2 - x));
   gradeBubble.style.setProperty('--caret-x', caretX + 'px');
   void gradeBubble.offsetWidth;
+  gradeBubble.classList.add('is-open');
   gradeBubbleTimer = setTimeout(hideGradeBubble, 4200);
 }
 
