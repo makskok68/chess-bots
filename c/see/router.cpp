@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstdlib>
 #include <iterator>
 #include <random>
 #include <vector>
@@ -89,6 +90,13 @@ RootResult go(Board& board, std::mt19937& rng, long long movetime_ms, int max_de
 
     // 5) Выбор лучшей ветки.
     if (!lines.empty()) {
+        if (std::getenv("SEE_DBG")) {
+            for (std::size_t i = 0; i < lines.size() && i < 8; ++i) {
+                std::cout << "dbg line " << i << " score " << lines[i].score << " :";
+                for (const Move& m : lines[i].seq) std::cout << " " << uci::moveToUci(m);
+                std::cout << "\n";
+            }
+        }
         plan_cache_save(board, lines);  // кеш планов на следующий ход
 
         // Непредсказуемость ¿¿¿: пул лучших в окне POOL_WINDOW,
