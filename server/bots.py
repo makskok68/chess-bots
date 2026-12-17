@@ -50,12 +50,30 @@ def load_binary_bots():
         existing = dict(registry.get(p.name) or {})
 
         try:
+            sha = _file_sha256(p)
             kind = _detect_bb_kind(p)
             name = existing.get("name")
             level = existing.get("level")
             movetime = int(existing.get("movetime_ms", DEFAULT_MOVETIME))
 
-            if kind in ("extension", "zipapp"):
+            # Кеш пробы: бинарник не менялся (sha256 совпал) с прошлого
+            # успешного старта — handshake и тестовый запуск пропускаем,
+            # caller строим сразу. Иначе (новый/заменённый/битый) — полная
+            # проба, как раньше.
+            cached_ok = (existing.get("status") == "ok"
+                         and existing.get("sha256") == sha
+                         and existing.get("kind") in ("uci", "executable"))
+            if cached_ok:
+                kind = existing["kind"]
+                if kind == "uci":
+                    caller = _make_uci_caller(p, movetime_ms=movetime)
+                    level = level or BB_DEFAULT_LEVELS.get(p.name, "hard")
+                else:
+                    caller = _make_argv_caller(p)
+                    level = level or "medium"
+                name = name or p.stem
+
+            elif kind in ("extension", "zipapp"):
                 caller, mod = _make_module_caller(p, kind)
                 name = name or getattr(mod, "NAME", p.stem)
                 level = level or getattr(mod, "LEVEL", "medium")
@@ -77,14 +95,15 @@ def load_binary_bots():
             else:
                 raise ValueError(f"unsupported kind: {kind}")
 
-            # тест на стартовой позиции
-            raw = caller(START_FEN)
-            test_uci = _extract_uci(str(raw)) or str(raw).strip()
-            if not test_uci:
-                raise ValueError(f"test returned no uci: {raw!r}")
-            move = chess.Move.from_uci(test_uci)
-            if move not in chess.Board(START_FEN).legal_moves:
-                raise ValueError(f"test move not legal: {test_uci}")
+            # тест на стартовой позиции (свежепробованные бинарники)
+            if not cached_ok:
+                raw = caller(START_FEN)
+                test_uci = _extract_uci(str(raw)) or str(raw).strip()
+                if not test_uci:
+                    raise ValueError(f"test returned no uci: {raw!r}")
+                move = chess.Move.from_uci(test_uci)
+                if move not in chess.Board(START_FEN).legal_moves:
+                    raise ValueError(f"test move not legal: {test_uci}")
 
             _bots[p.stem] = {
                 "key": p.stem,
@@ -100,7 +119,7 @@ def load_binary_bots():
                 "level": level,
                 "kind": kind,
                 "movetime_ms": movetime,
-                "sha256": _file_sha256(p),
+                "sha256": sha,
                 "status": "ok",
                 "error": None,
                 "loaded_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
