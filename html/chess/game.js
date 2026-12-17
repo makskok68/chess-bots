@@ -295,96 +295,78 @@ const TAG_INFO = {
   blunder:    { label: 'Зевок' },
   forced:     { label: 'Вынужденный' },
 };
-const TAG_PILL = ['brilliant', 'great', 'inaccuracy', 'mistake', 'blunder'];
+const TAG_POP = ['brilliant', 'great', 'inaccuracy', 'mistake', 'blunder'];
 
-const gradePill = document.getElementById('gradePill');
-const gradeCard = document.getElementById('gradeCard');
-let gradePillTimer = null;
-let gradeCardTimer = null;
+const gradeBubble = document.getElementById('gradeBubble');
+let gradeBubbleTimer = null;
 
 function tagText(t) { return t.glyph ? t.san + t.glyph : t.san; }
 
-function showGradePill(tag) {
-  if (!gradePill) return;
-  const info = TAG_INFO[tag.tag];
-  if (!info) return;
-  gradePill.textContent = `${tag.glyph} ${info.label}`;
-  gradePill.dataset.tag = tag.tag;
-  gradePill.classList.remove('is-out');
-  gradePill.hidden = false;
-  void gradePill.offsetWidth;
-  clearTimeout(gradePillTimer);
-  gradePillTimer = setTimeout(() => {
-    gradePill.classList.add('is-out');
-    gradePillTimer = setTimeout(() => { gradePill.hidden = true; }, 320);
-  }, 2600);
+function hideGradeBubble() {
+  clearTimeout(gradeBubbleTimer);
+  if (gradeBubble) gradeBubble.hidden = true;
 }
 
-function showGradeCard(tag, origin) {
-  if (!gradeCard) return;
-  clearTimeout(gradeCardTimer);
+function showGradeBubble(tag, origin) {
+  if (!gradeBubble) return;
+  clearTimeout(gradeBubbleTimer);
   const info = TAG_INFO[tag.tag] || { label: tag.tag };
   const drop = typeof tag.drop_wp === 'number' && tag.drop_wp !== 0
     ? (tag.drop_wp > 0 ? `−${tag.drop_wp}%` : `+${Math.abs(tag.drop_wp)}%`)
     : '';
-  gradeCard.innerHTML = '';
-  gradeCard.dataset.tag = tag.tag;
-  gradeCard.classList.remove('is-open');
+  gradeBubble.innerHTML = '';
+  gradeBubble.dataset.tag = tag.tag;
   const head = document.createElement('div');
-  head.className = 'grade-card__head';
+  head.className = 'grade-bubble__head';
   const m = document.createElement('span');
-  m.className = 'grade-card__move';
+  m.className = 'grade-bubble__move';
   m.textContent = tagText(tag);
-  const g = document.createElement('span');
-  g.className = 'grade-card__glyph';
-  g.textContent = tag.glyph || '·';
   const t = document.createElement('span');
-  t.className = 'grade-card__label';
   t.textContent = info.label;
-  head.append(m, g, t);
+  head.append(m, t);
   if (drop) {
     const d = document.createElement('span');
-    d.className = 'grade-card__drop';
+    d.className = 'grade-bubble__drop';
     d.textContent = drop;
     head.appendChild(d);
   }
-  gradeCard.appendChild(head);
+  gradeBubble.appendChild(head);
   if (tag.sf) {
     const sf = document.createElement('div');
-    sf.className = 'grade-card__sf';
+    sf.className = 'grade-bubble__sf';
     sf.textContent = 'рыба: ' + tag.sf;
-    gradeCard.appendChild(sf);
+    gradeBubble.appendChild(sf);
   }
   if (tag.fix) {
     const fx = document.createElement('div');
-    fx.className = 'grade-card__fix';
+    fx.className = 'grade-bubble__fix';
     fx.textContent = tag.fix;
-    gradeCard.appendChild(fx);
+    gradeBubble.appendChild(fx);
   }
-  gradeCard.hidden = false;
-  if (origin && origin.getBoundingClientRect) {
-    const r = origin.getBoundingClientRect();
-    const cw = Math.min(360, window.innerWidth - 24);
-    const ch = gradeCard.offsetHeight;
-    let x = r.left + r.width / 2 - cw / 2;
-    x = Math.max(12, Math.min(window.innerWidth - cw - 12, x));
-    let y = r.bottom + 8;
-    if (y + ch > window.innerHeight - 12) y = Math.max(12, r.top - ch - 8);
-    gradeCard.style.right = 'auto';
-    gradeCard.style.bottom = 'auto';
-    gradeCard.style.left = x + 'px';
-    gradeCard.style.top = y + 'px';
-    gradeCard.style.maxWidth = cw + 'px';
+
+  gradeBubble.hidden = false;
+  gradeBubble.classList.remove('is-above');
+  const bw = gradeBubble.offsetWidth;
+  const bh = gradeBubble.offsetHeight;
+  const r = origin ? origin.getBoundingClientRect()
+                   : historyEl.getBoundingClientRect();
+  let x = r.left + r.width / 2 - bw / 2;
+  x = Math.max(12, Math.min(window.innerWidth - bw - 12, x));
+  let y = r.bottom + 10;
+  if (y + bh > window.innerHeight - 12) {
+    y = Math.max(12, r.top - bh - 10);
+    gradeBubble.classList.add('is-above');
   }
-  void gradeCard.offsetWidth;
-  gradeCard.classList.add('is-open');
-  gradeCardTimer = setTimeout(() => { gradeCard.hidden = true; }, 6000);
+  gradeBubble.style.left = x + 'px';
+  gradeBubble.style.top = y + 'px';
+  const caretX = Math.max(14, Math.min(bw - 14, r.left + r.width / 2 - x));
+  gradeBubble.style.setProperty('--caret-x', caretX + 'px');
+  void gradeBubble.offsetWidth;
+  gradeBubbleTimer = setTimeout(hideGradeBubble, 4200);
 }
 
-if (gradeCard) gradeCard.addEventListener('click', () => {
-  clearTimeout(gradeCardTimer);
-  gradeCard.hidden = true;
-});
+gradeBubble.addEventListener('click', hideGradeBubble);
+historyEl.addEventListener('scroll', hideGradeBubble, { passive: true });
 
 function renderHistory() {
   const list = (state && state.history) || [];
@@ -410,7 +392,7 @@ function renderHistory() {
     }
     if (tag && tag.tag) {
       ply.classList.add('is-clickable');
-      ply.addEventListener('click', e => showGradeCard(tag, e.currentTarget));
+      ply.addEventListener('click', () => showGradeBubble(tag, ply));
     }
     if (i === list.length - 1) ply.classList.add('is-last');
     ply.textContent = tag ? tagText(tag) : san;
@@ -759,18 +741,20 @@ function applyState(s) {
   noteMoves(prevLen, s.history.length);
   if (firstState || s.history.length !== prevLen) refreshComments();
 
-  if (s.history.length > prevLen && s.history_tags
+  draw();
+
+  if (!firstState && s.history.length > prevLen && s.history_tags
       && s.history_tags.length === s.history.length) {
     const last = s.history_tags[s.history.length - 1];
-    if (last && TAG_PILL.includes(last.tag) && !firstState) showGradePill(last);
+    const plyEl = last && TAG_POP.includes(last.tag)
+      ? historyEl.querySelector('.history__ply.is-last') : null;
+    if (plyEl) showGradeBubble(last, plyEl);
   }
 
   if (state.status !== 'playing' || state.turn !== myColor()) {
     selectedSquare = null;
     legalMoves = [];
   }
-
-  draw();
   maybeSeeFinale(s);
 }
 
