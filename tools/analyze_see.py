@@ -1,20 +1,27 @@
 #!/usr/bin/env python3
-"""Препаратор See: разбор его партий эталонным Stockfish.
+"""Дуэль показаний: See против эталонного Stockfish на одной партии.
 
-Не Stockfish 2.0 — скальпель. Скрипт проигрывает каждую партию по ходам,
-в каждой позиции See спрашивает у эталонного движка лучший ход и оценку,
-потом оценивает фактический ход See и считает cp-потерю. По характеру
-хода строит догадку, какая личность конвейера на этом узком месте рулила
-(PvP-жадина, PvE-развитие, слепота, Risk-риск).
+Не суд и не Stockfish 2.0 — перекрёстный допрос. Скрипт проигрывает партию
+и в каждой позиции See задаёт один и тот же вопрос обоим:
+
+  - Stockfish: лучший ход, оценка, PV («почему» — строкой варианта);
+  - See: его ход, его собственная оценка и ветка конвейера (SEE_DBG),
+    заодно его чтение абонента (psych-профиль).
+
+Потом сравнивает показания: рукопожатие (ходы совпали), расхождение
+(cp-потеря по шкале SF) и «проверку временем» — See может выглядеть
+непонятным, но через пару плей SF сам передумает и согласится. Шкалы
+оценок у движков свои и несопоставимы, поэтому сравниваются ходы и
+аргументы, а не числа друг с другом.
 
 Запуск в корне репозитория (нужны games/*.json):
     python3 tools/analyze_see.py                     # все партии See
-    python3 tools/analyze_see.py <gid> [<gid> ...]   # конкретные партии
-    python3 tools/analyze_see.py --movetime 800      # точнее и медленнее
-    python3 tools/analyze_see.py --out report.md     # сохранить отчёт
+    python3 tools/analyze_see.py <gid> [--out r.md]  # конкретная партия
+    python3 tools/analyze_see.py --movetime 400      # SF точнее
+    python3 tools/analyze_see.py --see-movetime 5000 # See с полным бюджетом
 
-Движок: --engine путь; по умолчанию bpy/bb/stockfish.bb (ARM64 SF19 на
-телефоне), затем `stockfish` из PATH.
+Движки: --engine (SF; по умолчанию bpy/bb/stockfish.bb, затем PATH) и
+--see-engine (по умолчанию bpy/bb/see.bb, затем c/see/see).
 """
 import argparse
 import glob
@@ -27,9 +34,10 @@ import chess
 
 MATE_CP = 30000
 LOSS_BANDS = (50, 100, 300, 500)
+VINDICATE_PLIES = (2, 4, 6)
 
 
-class Engine:
+class Stockfish:
     """Один живой UCI-процесс эталонного движка."""
 
     def __init__(self, path, movetime_ms):
@@ -44,7 +52,7 @@ class Engine:
         while True:
             line = self.proc.stdout.readline()
             if not line:
-                raise RuntimeError("engine died during uci")
+                raise RuntimeError("эталон умер при uci")
             if line.startswith("id name"):
                 self.name = line.split("id name", 1)[1].strip()
             if line.strip() == "uciok":
@@ -61,14 +69,14 @@ class Engine:
         while True:
             line = self.proc.stdout.readline()
             if not line:
-                raise RuntimeError(f"engine died on: {cmd}")
+                raise RuntimeError(f"эталон умер на: {cmd}")
             if cmd == "uci" and line.strip() == "uciok":
                 return
             if cmd == "isready" and line.strip() == "readyok":
                 return
 
-    def _score_cp(self, text):
-        # score приходит с точки зрения стороны, ходящей в searched-позиции
+    @staticmethod
+    def _score_cp(text):
         if " score cp " in text:
             return int(text.split(" score cp ")[1].split()[0])
         if " score mate " in text:
@@ -77,24 +85,28 @@ class Engine:
         return None
 
     def analyse(self, moves):
-        """Оценка позиции после последовательности ходов (uci-строк).
+        """Оценка позиции после ходов: (bestmove, cp, pv_uci).
 
-        Возвращает (bestmove_uci, cp) — cp с точки зрения стороны, чей ход."""
+        cp и pv — с точки зрения стороны, чей ход."""
         self._send(f"position startpos moves {' '.join(moves)}")
         self._send(f"go movetime {self.movetime}")
-        best, cp = None, None
+        best, cp, pv = None, None, []
         while True:
             line = self.proc.stdout.readline()
             if not line:
-                raise RuntimeError("engine died during go")
+                raise RuntimeError("эталон умер во время go")
             s = line.strip()
             if " score " in s and " pv " in s:
                 cp = self._score_cp(s)
+                try:
+                    pv = s.split(" pv ")[1].split()
+                except IndexError:
+                    pv = []
             if s.startswith("bestmove"):
                 parts = s.split()
                 best = parts[1] if len(parts) > 1 else None
                 break
-        return best, cp
+        return best, cp, pv
 
     def close(self):
         try:
@@ -104,13 +116,101 @@ class Engine:
             self.proc.kill()
 
 
-def find_engine(cli_path):
-    if cli_path:
-        return cli_path
-    local = os.path.join("bpy", "bb", "stockfish.bb")
-    if os.path.isfile(local) and os.access(local, os.X_OK) and os.path.getsize(local) > 1_000_000:
-        return local
-    return "stockfish"
+class SeeWitness:
+    """Допрошенный See: UCI-процесс с SEE_DBG=1."""
+
+    def __init__(self, path, movetime_ms):
+        env = dict(os.environ, SEE_DBG="1")
+        self.proc = subprocess.Popen(
+            [str(path)],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL, text=True, bufsize=1, env=env,
+        )
+        self.movetime = movetime_ms
+        self.name = "See"
+        self._send("uci")
+        while True:
+            line = self.proc.stdout.readline()
+            if not line:
+                raise RuntimeError("See умер при uci")
+            if line.strip() == "uciok":
+                break
+        self._talk("isready")
+
+    def _send(self, cmd):
+        self.proc.stdin.write(cmd + "\n")
+        self.proc.stdin.flush()
+
+    def _talk(self, cmd):
+        self._send(cmd)
+        while True:
+            line = self.proc.stdout.readline()
+            if not line:
+                raise RuntimeError(f"See умер на: {cmd}")
+            if cmd == "isready" and line.strip() == "readyok":
+                return
+
+    def testify(self, moves):
+        """Показания See в позиции: ход, своя оценка, ветка, psych."""
+        self._send(f"position startpos moves {' '.join(moves)}")
+        self._send(f"go movetime {self.movetime}")
+        best, own_cp = None, None
+        psych, branches = [], []
+        while True:
+            line = self.proc.stdout.readline()
+            if not line:
+                raise RuntimeError("See умер во время go")
+            s = line.strip()
+            if s.startswith("info string psych:"):
+                psych.append(s[len("info string psych:"):].strip())
+            elif s.startswith("dbg line "):
+                try:
+                    body = s.split(" score ", 1)[1]
+                    score = int(body.split(" ", 1)[0])
+                    seq = body.split(" : ", 1)[1].split() if " : " in body else []
+                    branches.append((score, seq))
+                except (ValueError, IndexError):
+                    pass
+            elif " score cp " in s:
+                try:
+                    own_cp = int(s.split(" score cp ")[1].split()[0])
+                except (ValueError, IndexError):
+                    pass
+            elif s.startswith("bestmove"):
+                parts = s.split()
+                best = parts[1] if len(parts) > 1 else None
+                break
+        branch, branch_score = None, None
+        for score, seq in branches:
+            if seq and seq[0] == best:
+                branch, branch_score = seq, score
+                break
+        return {
+            "move": best, "own_cp": own_cp, "psych": psych,
+            "branch": branch, "branch_score": branch_score,
+            "n_branches": len(branches),
+        }
+
+    def newgame(self):
+        self._send("ucinewgame")
+        self._talk("isready")
+
+    def close(self):
+        try:
+            self._send("quit")
+            self.proc.wait(timeout=2)
+        except Exception:
+            self.proc.kill()
+
+
+def find_engine(cli, candidates, what):
+    if cli:
+        return cli
+    for c in candidates:
+        if os.path.isfile(c) and os.access(c, os.X_OK) and os.path.getsize(c) > 500_000:
+            return c
+    sys.exit(f"не найден {what}: передайте через флаг или положите по пути "
+             f"{' / '.join(candidates)}")
 
 
 def collect_games(args):
@@ -141,83 +241,52 @@ def phase_of(board):
     return "миттельшпиль"
 
 
-def move_tags(board, move):
-    """Короткие метки характера хода — «смысл» глазами доски."""
+def pv_tags(board, pv_uci):
+    """Аргументация SF: что происходит в его главном варианте."""
     tags = []
-    piece = board.piece_at(move.from_square)
-    if board.is_capture(move):
-        victim = board.piece_at(move.to_square)
-        v = {1: "пешку", 2: "коня", 3: "слона", 4: "ладью", 5: "ферзя"}.get(
-            victim.piece_type if victim else 1, "?")
-        tags.append(f"взятие ({v})")
-    if board.gives_check(move):
-        tags.append("шах")
-    if board.is_castling(move):
-        tags.append("рокировка")
-    if move.promotion:
-        tags.append("превращение")
-    if piece and piece.piece_type in (chess.KNIGHT, chess.BISHOP):
-        rank_from = chess.square_rank(move.from_square)
-        if (piece.color == chess.WHITE and rank_from == 0) or \
-                (piece.color == chess.BLACK and rank_from == 7):
-            tags.append("развитие")
-    if piece and piece.piece_type == chess.PAWN:
-        rank = chess.square_rank(move.to_square)
-        if (piece.color == chess.WHITE and rank >= 4) or \
-                (piece.color == chess.BLACK and rank <= 3):
-            tags.append("пешка вперёд")
-    return tags
+    b = board.copy()
+    mat_gain = 0
+    vals = {1: 1, 2: 3, 3: 3, 4: 5, 5: 9}
+    for i, u in enumerate(pv_uci[:8]):
+        try:
+            m = chess.Move.from_uci(u)
+        except ValueError:
+            break
+        if m not in b.legal_moves:
+            break
+        mover_is_sf_side = (i % 2 == 0)
+        if b.is_capture(m):
+            victim = b.piece_at(m.to_square)
+            v = vals.get(victim.piece_type if victim else 1, 0)
+            if mover_is_sf_side:
+                mat_gain += v
+            else:
+                mat_gain -= v
+            if i == 0:
+                tags.append(f"берёт {v}cp материала")
+        if b.gives_check(m) and i == 0:
+            tags.append("шах")
+        b.push(m)
+    if mat_gain >= 2:
+        tags.append(f"вариант выигрывает ~{mat_gain} материала")
+    elif mat_gain <= -2:
+        tags.append(f"вариант отдаёт ~{-mat_gain} материала")
+    if tags:
+        return ", ".join(tags)
+    return "тихое улучшение позиции"
 
 
-def hanging_after(board_after, move, side):
-    """Оставил ли ход фигуру под боем без защиты на её целевой клетке."""
-    if board_after.is_game_over():
-        return False
-    attackers = board_after.attackers(not side, move.to_square)
-    if not attackers:
-        return False
-    defenders = board_after.attackers(side, move.to_square)
-    return not defenders
+def fmt_cp(v):
+    if v is None:
+        return "?"
+    if v >= MATE_CP - 100:
+        return f"мат {MATE_CP - v}"
+    if v <= -(MATE_CP - 100):
+        return f"-мат {MATE_CP + v}"
+    return f"{v:+d}cp"
 
 
-def ignored_threat(board_before, move, side):
-    """Была ли своя фигура под боем без защиты, и ход её не спас."""
-    for sq, p in board_before.piece_map().items():
-        if p.color != side or sq == move.from_square:
-            continue
-        if board_before.attackers(not side, sq) and \
-                not board_before.attackers(side, sq):
-            if move.to_square == sq:
-                return False
-            return True
-    return False
-
-
-def guess_logic(loss, eval_before, tags, best_tags, board_before, move,
-                board_after, side, phase):
-    if loss < 100:
-        return None
-    if eval_before is not None and eval_before <= -(MATE_CP - 2000):
-        return "исход уже был решён: на узкое место этот ход не влияет"
-    cap = any(t.startswith("взятие") for t in tags)
-    if "шах" in tags:
-        return "атака ради атаки (PvP): шах засчитан как достижение"
-    if cap and hanging_after(board_after, move, side):
-        return "жадина (PvP): схватил материал и остался под разменом"
-    if cap:
-        return "жадина (PvP): взятие заслонило счёт позиций"
-    if ignored_threat(board_before, move, side):
-        return "слепота: чужая угроза не была увидена"
-    if hanging_after(board_after, move, side):
-        return "наивность: фигура осталась под боем без защиты"
-    if "развитие" in tags and phase == "дебют":
-        return "PvE: развитие по плану, пока доска горит"
-    if phase == "эндшпиль":
-        return "эндшпиль: планёрка не увидела горизонт"
-    return "тихий зевок без ясной мотивации"
-
-
-def analyse_game(path, eng, top):
+def analyse_game(path, sf, see, args):
     record = json.load(open(path, encoding="utf-8"))
     see_spec = _see_side(record)
     see_color = chess.WHITE if record.get("white") == see_spec else chess.BLACK
@@ -225,113 +294,158 @@ def analyse_game(path, eng, top):
     opp_name = opp.get("bot", "?") if isinstance(opp, dict) else "?"
 
     board = chess.Board()
-    moves_uci = []
+    sans = record.get("history_san", [])
+    # Пас 1: SF по всем позициям (для потерь и проверки временем).
+    series = []
+    for i, san in enumerate(sans):
+        hist = [m.uci() for m in board.move_stack]
+        best, cp, pv = sf.analyse(hist)
+        series.append({"best": best, "cp": cp, "pv": pv, "san": san})
+        board.push_san(san)
+    if len(series) != len(sans):
+        series = series[:len(sans)]
+
+    # Пас 2: допрос See на его ходах.
+    see.newgame()
+    board = chess.Board()
     rows = []
-    for ply, san in enumerate(record.get("history_san", []), start=1):
+    for ply, san in enumerate(sans, start=1):
+        hist = [m.uci() for m in board.move_stack]
+        if (ply % 2 == 1) == (see_color == chess.WHITE):
+            st = see.testify(hist)
+            s = series[ply - 1]
+            board_before = board.copy()
+            sf_best_san = None
+            if s["best"] and s["best"] != "(none)":
+                try:
+                    sf_best_san = board_before.san(chess.Move.from_uci(s["best"]))
+                except ValueError:
+                    sf_best_san = s["best"]
+            # cp после хода See = минус оценка следующей позиции (ход противнику)
+            cp_after = None
+            if ply < len(series) and series[ply]["cp"] is not None:
+                cp_after = -series[ply]["cp"]
+            handshake = bool(s["best"] and s["best"] == st["move"])
+            loss = None
+            if handshake:
+                loss = 0
+            elif s["cp"] is not None and cp_after is not None:
+                loss = max(0, s["cp"] - cp_after)
+            # проверка временем: SF оценка через 2/4/6 плей (в шкале See)
+            later = {}
+            for k in VINDICATE_PLIES:
+                j = ply - 1 + k
+                if j < len(series) and series[j]["cp"] is not None:
+                    later[k] = series[j]["cp"] * (1 if k % 2 == 0 else -1)
+            rows.append({
+                "ply": ply, "san": san, "phase": phase_of(board_before),
+                "sf_best": sf_best_san, "sf_cp": s["cp"], "sf_pv": s["pv"],
+                "cp_after": cp_after, "loss": loss, "later": later,
+                "handshake": handshake,
+                "see": st, "fen": board_before.fen(),
+            })
         try:
-            move = board.push_san(san)
+            board.push_san(san)
         except ValueError:
             break
-        uci = move.uci()
-        # нечётные плеи — ходы белых: анализируем только ходы See
-        if (ply % 2 == 1) == (see_color == chess.WHITE):
-            board_before = board.copy()
-            board_before.pop()
-            board_after = board.copy()
-            phase = phase_of(board_before)
-            side = see_color
-
-            best_uci, s_best = eng.analyse(moves_uci)
-            loss, best_san, best_tags = 0, None, []
-            if best_uci and best_uci != "(none)":
-                if best_uci == uci:
-                    loss = 0
-                else:
-                    _, s_opp = eng.analyse(moves_uci + [uci])
-                    if s_best is not None and s_opp is not None:
-                        # s_opp — с точки зрения противника; потеря See
-                        loss = max(0, s_best + s_opp)
-                    try:
-                        best_san = board_before.san(chess.Move.from_uci(best_uci))
-                        best_tags = move_tags(board_before, chess.Move.from_uci(best_uci))
-                    except ValueError:
-                        best_san = best_uci
-            tags = move_tags(board_before, move)
-            logic = guess_logic(loss, s_best, tags, best_tags, board_before,
-                                move, board_after, side, phase)
-            rows.append({
-                "ply": ply, "san": san, "best": best_san,
-                "loss": loss, "eval": s_best, "phase": phase, "tags": tags,
-                "best_tags": best_tags, "logic": logic,
-                "fen": board_before.fen(),
-            })
-        moves_uci.append(uci)
-
     return {
         "id": record.get("id", os.path.basename(path)),
         "see_color": "белыми" if see_color == chess.WHITE else "чёрными",
         "opp": opp_name,
         "result": record.get("result", "?"),
         "rows": rows,
-        "top": top,
     }
 
 
-def fmt_loss(v):
-    if v >= MATE_CP - 100:
-        return "мат-потеря"
-    return f"{v}cp"
-
-
-def render_report(games, engine_name, movetime):
+def render_report(games, sf_name, args):
     lines = []
-    all_rows = []
-    lines.append(f"# Разбор See против эталона ({engine_name}, movetime {movetime}мс)")
+    lines.append(f"# Дуэль показаний: See vs {sf_name} "
+                 f"(SF movetime {args.movetime}мс, See movetime "
+                 f"{args.see_movetime}мс)")
     lines.append("")
+    all_rows = []
     for g in games:
         rows = g["rows"]
         all_rows += [(g["id"], r) for r in rows]
-        losses = [r["loss"] for r in rows]
-        avg = sum(losses) // len(losses) if losses else 0
+        losses = [r["loss"] for r in rows if r["loss"] is not None]
+        hands = sum(1 for r in rows if r["handshake"])
         bands = {b: sum(1 for l in losses if l >= b) for b in LOSS_BANDS}
         lines.append(f"## {g['id']} — See {g['see_color']} vs {g['opp']} "
                      f"({g['result']})")
-        lines.append(f"Ходов See: {len(rows)} | ср. потеря: {avg}cp | "
+        avg = (sum(losses) // len(losses)) if losses else 0
+        lines.append(f"Ходов See: {len(rows)} | рукопожатий с SF: {hands} | "
+                     f"ср. потеря: {avg}cp | "
                      + " | ".join(f">={b}cp: {bands[b]}" for b in LOSS_BANDS))
         lines.append("")
-    all_rows.sort(key=lambda x: -x[1]["loss"])
-    worst = [x for x in all_rows if x[1]["loss"] >= 100][:20]
-    if worst:
-        lines.append("## Узкие места (топ по cp-потере)")
+        for r in rows:
+            see = r["see"]
+            hands_mark = "— рукопожатие с SF" if r["handshake"] else ""
+            lines.append(f"**плей {r['ply']} [{r['phase']}]** — See: "
+                         f"`{r['san']}` | SF: `{r['sf_best'] or '?'}` "
+                         f"({fmt_cp(r['sf_cp'])}) {hands_mark}".rstrip())
+            if see["own_cp"] is not None:
+                lines.append(f"- See о позиции: {see['own_cp']}cp "
+                             f"(своя шкала), веток в конвейере: "
+                             f"{see['n_branches']}")
+            if see["branch"]:
+                b = chess.Board(r["fen"])
+                seq = []
+                for u in see["branch"][:6]:
+                    try:
+                        m = chess.Move.from_uci(u)
+                        if m not in b.legal_moves:
+                            break
+                        seq.append(b.san(m))
+                        b.push(m)
+                    except ValueError:
+                        break
+                lines.append(f"- Ветка See: {' '.join(seq)} "
+                             f"(её оценка {see['branch_score']})")
+            for p in see["psych"]:
+                lines.append(f"- Psych: {p}")
+            if r["loss"] is not None:
+                after = f"после хода {fmt_cp(r['cp_after'])}"
+                v = ", ".join(f"+{k} плей: {fmt_cp(c)}" for k, c in
+                              sorted(r["later"].items()))
+                lines.append(f"- Потеря: {r['loss']}cp ({after}; {v})")
+                if r["loss"] >= 150 and r["later"]:
+                    best_later = max(r["later"].values())
+                    if r["sf_cp"] is not None and best_later >= r["sf_cp"] - 30:
+                        lines.append("- Вердикт: **выдержала проверку "
+                                     "временем — SF передумал**")
+                    elif best_later is not None and \
+                            best_later > r["sf_cp"] - r["loss"] // 2:
+                        lines.append("- Вердикт: частично оправдана "
+                                     "последующими ходами")
+            lines.append("")
+    # Сводка
+    div = [x for x in all_rows if x[1]["loss"] is not None and x[1]["loss"] >= 100]
+    if div:
+        lines.append("## Крупные расхождения (потеря >= 100cp)")
         lines.append("")
-        for gid, r in worst:
-            tags = ", ".join(r["tags"]) or "тихий ход"
-            best_line = f"SF: {r['best']}" if r["best"] else "SF: (ход See был лучшим)"
-            best_tags = ", ".join(r["best_tags"]) or ""
-            lines.append(f"**{gid}, плей {r['ply']}** — See сыграл `{r['san']}`, "
-                         f"потеря **{fmt_loss(r['loss'])}** [{r['phase']}]")
-            lines.append(f"- See: {tags}")
-            if r.get("eval") is not None:
-                lines.append(f"- Оценка до хода: {r['eval']}cp")
-            lines.append(f"- {best_line}" + (f" ({best_tags})" if best_tags else ""))
-            if r["logic"]:
-                lines.append(f"- Догадка о логике: {r['logic']}")
-            lines.append(f"- FEN: `{r['fen']}`")
-            lines.append("")
-        by_logic = {}
-        for _, r in all_rows:
-            if r["logic"]:
-                by_logic[r["logic"]] = by_logic.get(r["logic"], 0) + 1
-        if by_logic:
-            lines.append("## Сводка по догадкам о логике")
-            lines.append("")
-            for logic, n in sorted(by_logic.items(), key=lambda x: -x[1]):
-                lines.append(f"- {n}× {logic}")
-            lines.append("")
-        by_phase = {}
-        for _, r in all_rows:
+        for gid, r in sorted(div, key=lambda x: -x[1]["loss"])[:15]:
+            lines.append(f"- **{gid}, плей {r['ply']}**: See `{r['san']}` "
+                         f"vs SF `{r['sf_best'] or '?'}` — {r['loss']}cp "
+                         f"[{r['phase']}]")
+        lines.append("")
+    vind = [x for x in all_rows if x[1]["loss"] is not None and
+            x[1]["loss"] >= 150 and x[1]["later"] and
+            max(x[1]["later"].values()) >= (x[1]["sf_cp"] or 0) - 30]
+    if vind:
+        lines.append("## Странно, но работает (SF передумал позже)")
+        lines.append("")
+        for gid, r in vind[:10]:
+            k, cp = max(r["later"].items(), key=lambda x: x[1])
+            lines.append(f"- **{gid}, плей {r['ply']}**: `{r['san']}` выглядело "
+                         f"на {r['loss']}cp хуже, но через {k} плей SF видит "
+                         f"{fmt_cp(cp)}")
+        lines.append("")
+    by_phase = {}
+    for _, r in all_rows:
+        if r["loss"] is not None:
             by_phase.setdefault(r["phase"], []).append(r["loss"])
-        lines.append("## Средняя потеря по фазам")
+    if by_phase:
+        lines.append("## Средняя потеря по фазам (шкала SF)")
         lines.append("")
         for phase, losses in by_phase.items():
             lines.append(f"- {phase}: {sum(losses) // len(losses)}cp "
@@ -341,24 +455,33 @@ def render_report(games, engine_name, movetime):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Разбор партий See эталонным Stockfish")
+    ap = argparse.ArgumentParser(
+        description="Дуэль показаний: See против эталонного Stockfish")
     ap.add_argument("games", nargs="*", help="gid или путь к games/*.json")
-    ap.add_argument("--engine", default=None, help="путь к UCI-движку")
-    ap.add_argument("--movetime", type=int, default=400, help="мс на оценку позиции")
+    ap.add_argument("--engine", default=None, help="путь к SF (эталон)")
+    ap.add_argument("--see-engine", default=None, help="путь к See")
+    ap.add_argument("--movetime", type=int, default=250, help="мс на оценку SF")
+    ap.add_argument("--see-movetime", type=int, default=2000,
+                    help="мс бюджета See на ход (в партиях сервер даёт 5000)")
     ap.add_argument("--out", default=None, help="файл для отчёта (markdown)")
     args = ap.parse_args()
 
-    engine_path = find_engine(args.engine)
-    eng = Engine(engine_path, args.movetime)
-    name = eng.name
+    sf_path = find_engine(args.engine,
+                          ["bpy/bb/stockfish.bb", "/usr/games/stockfish"],
+                          "эталонный Stockfish")
+    see_path = find_engine(args.see_engine, ["bpy/bb/see.bb", "c/see/see"],
+                           "движок See")
+    sf = Stockfish(sf_path, args.movetime)
+    see = SeeWitness(see_path, args.see_movetime)
 
     paths = collect_games(args)
     if not paths:
         sys.exit("нет партий See в games/ — сыграйте против него или передайте gid")
-    games = [analyse_game(p, eng, 20) for p in paths]
-    eng.close()
+    games = [analyse_game(p, sf, see, args) for p in paths]
+    sf.close()
+    see.close()
 
-    report = render_report(games, name, args.movetime)
+    report = render_report(games, sf.name, args)
     print(report)
     if args.out:
         with open(args.out, "w", encoding="utf-8") as f:
