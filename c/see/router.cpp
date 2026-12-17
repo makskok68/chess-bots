@@ -39,13 +39,16 @@ RootResult go(Board& board, std::mt19937& rng, long long movetime_ms, int max_de
 
     // Psychopath: наблюдение абонента по истории партии (перепроигрывается
     // каждый ход — движок не помнит ничего, кроме принесённых ходов).
-    psych_observe(base_fen, history, board.sideToMove(), stage(10), elapsed_ms);
+    psych_observe(base_fen, history, board.sideToMove(), stage(20), elapsed_ms);
     if (std::getenv("SEE_DBG")) {
         const PsychProfile& p = psych_profile();
         std::cout << "info string psych: seen " << p.seen << " точность "
                   << p.accuracy_pct() << "% шум " << p.noise_pct()
                   << "% | берёт " << p.cap_hit << "/" << p.cap_opp
                   << " шахует " << p.chk_hit << "/" << p.chk_opp
+                  << " лезет " << p.adv_hit << "/" << p.adv_opp
+                  << " жадина " << p.soft_hit << "/" << p.soft_opp
+                  << " страх " << p.fear_res << "/" << p.fear_opp
                   << (p.ready() ? " — модель готова" : " — наблюдаю") << "\n";
     }
 

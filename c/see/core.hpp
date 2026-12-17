@@ -165,39 +165,58 @@ void line_replay(Board& board, const Line& line, int plies);    // примен�
 int line_final_eval(Board& board, const Line& line, Color us);  // eval конца линии
 
 constexpr int PSYCH_MIN_PLIES = 8;    // минимум выборки (ply абонента)
-constexpr int PSYCH_MAX_PLIES = 30;   // наблюдаем первые ply абонента
+constexpr int PSYCH_MAX_PLIES = 100;  // окно наблюдения (ply абонента)
 constexpr int PSYCH_MIN_OPP   = 3;    // минимум случаев «у него был выбор»
-constexpr int PSYCH_READY_PCT = 70;   // порог приговора
+constexpr int PSYCH_READY_PCT = 70;   // приговор: прикол подтверждён
+constexpr int PSYCH_ANTI_PCT  = 30;   // приговор: категорию избегает
 constexpr int PSYCH_CAP_W     = 250;  // максимум тяги к взятиям
 constexpr int PSYCH_CHECK_W   = 150;  // максимум тяги к шахам
+constexpr int PSYCH_ADV_W     = 100;  // максимум храбрости (лезет под бой)
 
 // ---- Psychopath (psychopath.cpp) ----
-// Наблюдатель абонента: первые ply партии каждый его ход сравнивается с
+// Наблюдатель абонента: до PSYCH_MAX_PLIES ply его ходы сравниваются с
 // ожиданием See (best_reply в той же позиции при реплее истории) и с его
-// же прошлым поведением. Копятся числа: Точность (доля ожидаемых ходов —
-// частая точность это приговор), Шум (остальное) и «приколы» — правила
-// поведения: «берёт то, что бьётся», «шахует при возможности». Прикол,
-// отражающий поведение в >= 60% случаев (при выборке >= PSYCH_MIN_OPP),
-// — приговор: модель готова, ответы противника внутри веток строятся под
-// абонента, а не под минимаксника.
+// же прошлым поведением. Копятся числа: Точность (доля ожидаемых ходов),
+// Шум (остальное) и «приколы» — правила поведения. Положительный прикол:
+// категория выбирается в >= PSYCH_READY_PCT случаев («берёт то, что
+// бьётся», «шахует при возможности», «лезет под бой», «берёт проигрышные
+// взятия»). Анти-прикол: категория избегается (<= PSYCH_ANTI_PCT случаев)
+// — «никогда не шахует», «не забирает висяки» — тоже модель. Отдельно
+// страх: когда у абонента что-то висит (standing_risk), снижает ли он
+// угрозу своим ходом — «на какие ходы он побоится ответить». Приговор:
+// любой подтверждённый прикол или анти-прикол при выборке >= PSYCH_MIN_OPP
+// — модель готова, и ответы противника внутри веток идут через
+// psych_reply: сила хода плюс тяга к любимым категориям и отвращение к
+// избегаемым.
 struct PsychProfile {
     int seen = 0;        // ply абонента с наблюдением
     int hits = 0;        // совпали с ожиданием See
     int caps = 0;        // факты: взятия абонента
     int checks = 0;      // факты: шахи абонента
     int quiet = 0;       // факты: тихие ходы
-    int cap_opp = 0;     // прикол «берёт»: сколько раз взятие было доступно
-    int cap_hit = 0;     // ... сколько раз он его взял
-    int chk_opp = 0;     // прикол «шахует»: сколько раз шах был доступен
-    int chk_hit = 0;     // ... сколько раз он им шаханул
+    int cap_opp = 0;     // прикол «берёт»: взятие было доступно / взял
+    int cap_hit = 0;
+    int chk_opp = 0;     // прикол «шахует»: шах был доступен / шаханул
+    int chk_hit = 0;
+    int adv_opp = 0;     // прикол «храбрец»: можно было лезть под бой / полез
+    int adv_hit = 0;
+    int soft_opp = 0;    // прикол «жадина»: было проигрывающее взятие / взял
+    int soft_hit = 0;
+    int fear_opp = 0;    // страх: у него висело / снизил угрозу своим ходом
+    int fear_res = 0;
     int accuracy_pct() const { return seen ? hits * 100 / seen : 0; }
     int noise_pct()   const { return 100 - accuracy_pct(); }
-    static bool rule_ok(int opp, int hit) {
+    static bool rule_yes(int opp, int hit) {
         return opp >= PSYCH_MIN_OPP && hit * 100 / opp >= PSYCH_READY_PCT;
+    }
+    static bool rule_no(int opp, int hit) {
+        return opp >= PSYCH_MIN_OPP && hit * 100 / opp <= PSYCH_ANTI_PCT;
     }
     bool ready() const {
         return seen >= PSYCH_MIN_PLIES &&
-               (rule_ok(cap_opp, cap_hit) || rule_ok(chk_opp, chk_hit));
+               (rule_yes(cap_opp, cap_hit) || rule_yes(chk_opp, chk_hit) ||
+                rule_yes(adv_opp, adv_hit) || rule_no(cap_opp, cap_hit) ||
+                rule_no(chk_opp, chk_hit)  || rule_no(adv_opp, adv_hit));
     }
 };
 
