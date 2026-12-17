@@ -65,10 +65,10 @@ constexpr int DEV_ASK_FLOOR  = -80;  // Саб PvE: PvP ответил хуже 
 constexpr int STRAT_MIN      = -100; // Саб Strategy: приёмка ниже — на доработку
 constexpr int EVAL_MIN       = 0;    // Sub Eval: судья ниже — ветка не принимается
 
-// Risk: что считается «прямо очень плохо».
+// Risk: точечные минусы за риск и порог «прямо очень плохо».
 constexpr int RISK_HARD      = 500;  // суммарный риск ветки — возврат стратегу
-constexpr int MATE_THREAT    = 800;  // противник матует в 1 после ветки
-constexpr int HANG_W         = 2;    // штраф за висящие фигуры: value / HANG_W
+constexpr int MATE_THREAT    = 800;  // противник матует в конце ветки
+constexpr int RISK_NOTE_MIN  = 100;  // с этой цены ход получает точечную пометку
 
 // Развитие (часть PvE).
 constexpr int OPENING_MAX_MOVE = 12;
@@ -86,10 +86,12 @@ struct Note {
 };
 
 // Ветка: seq = [наш, ответ, наш, ответ, ...], наши ходы на чётных индексах;
-// tags — метки наших ходов слева направо.
+// tags — метки наших ходов слева направо; ply_risk — точечный риск каждого
+// нашего хода (заполняет Risk, индексы как у seq).
 struct Line {
     std::vector<Move> seq;
     std::vector<int> tags;
+    std::vector<int> ply_risk;
     int score = 0;
     std::vector<Note> notes;
     bool disputed = false;   // Risk вернул, Стратег не согласен — суд у Eval
@@ -149,6 +151,7 @@ int line_final_eval(Board& board, const Line& line, Color us);  // eval конц
 // ---- Саб-оценщики (audit.cpp) ----
 struct Verdict { int disasters = 0; int bads = 0; int reinforcements = 0; };
 Verdict audit_position(const Board& board, Color us);
+int standing_risk(const Board& board, Color us);  // риск позиции в сотых (математика Risk)
 int audit_penalty(const Verdict& v);
 int pvp_ask(Board& board, Color us, int depth);              // «насколько хороша позиция»
 

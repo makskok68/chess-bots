@@ -18,15 +18,18 @@ struct Cand { Move m; int tag; int risk; int score; };
 // прогресса и вопрос Саб-оценщику PvP «насколько хороша позиция».
 int cand_score(Board& board, Move m, int tag, int risk, Color us, int units_before) {
     int score = move_strength(board, m, us, PVE_REPLY_D) - risk / RISK_PENALTY;
-    if (tag != SEG_DEV) return score;
-    std::string u = uci::moveToUci(m);
-    if (u == "e1g1" || u == "e1c1" || u == "e8g8" || u == "e8c8") score += DEV_CASTLE_BONUS;
     board.makeMove(m);
-    const int progress = units_before - undeveloped_units(board, us);
-    if (progress > 0) score += progress * DEV_PROGRESS_W;
-    // Саб PvE спрашивает у Саб PvP: развиваем фигуру, но позиция провалилась?
-    const int asked = pvp_ask(board, us, 2);
-    if (asked < DEV_ASK_FLOOR) score -= (DEV_ASK_FLOOR - asked) * 2;
+    // Ход рискует? Минус ему: что останется под разменом после этого хода.
+    score -= standing_risk(board, us);
+    if (tag == SEG_DEV) {
+        std::string u = uci::moveToUci(m);
+        if (u == "e1g1" || u == "e1c1" || u == "e8g8" || u == "e8c8") score += DEV_CASTLE_BONUS;
+        const int progress = units_before - undeveloped_units(board, us);
+        if (progress > 0) score += progress * DEV_PROGRESS_W;
+        // Саб PvE спрашивает у Саб PvP: развиваем фигуру, но позиция провалилась?
+        const int asked = pvp_ask(board, us, 2);
+        if (asked < DEV_ASK_FLOOR) score -= (DEV_ASK_FLOOR - asked) * 2;
+    }
     board.unmakeMove(m);
     return score;
 }

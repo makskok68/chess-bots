@@ -110,6 +110,9 @@ bool pvp_rework_attack(Board& board, Line& line, const std::vector<Note>& anti) 
 
     const int keep = 2 * at;  // первая атака — seq[2*at]
     line_replay(board, line, keep);
+
+    const std::vector<Move> old_seq = line.seq;
+    const std::vector<int> old_tags = line.tags;
     line.seq.resize(keep);
     line.tags.resize(at);
 
@@ -119,7 +122,12 @@ bool pvp_rework_attack(Board& board, Line& line, const std::vector<Note>& anti) 
     const bool ok = extend_attack_full(board, line, us, anti2);
     for (int j = static_cast<int>(line.seq.size()) - 1; j >= 0; --j)
         board.unmakeMove(line.seq[j]);
-    if (!ok) line.score = line_final_eval(board, line, us);  // остаётся голое развитие
+    if (!ok) {
+        line.seq = old_seq;   // достроить не вышло — ветка жива, как была
+        line.tags = old_tags;
+        line.score = line_final_eval(board, line, us);
+        return false;
+    }
     return ok;
 }
 

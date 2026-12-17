@@ -1,9 +1,11 @@
-// See (¿¿¿) — Risk: сканирует уже готовые ветки на рискованные места —
-// что повиснет у нас вдоль линии и не матует ли противник в конце.
-// Выгоду не дублирует: она уже в score веток через Eval-модуль. Саб Risk:
-// прямо очень плохо — возврат стратегу с пометками что не так; после
-// доработки всё ещё плохо (или стратег ветку не отдал) — согласия нет,
-// спор идёт в Eval (line.disputed).
+// See (¿¿¿) — Risk: динамичный скан готовых веток.
+// Никаких расплывчатых сигналов: каждому НАШЕМУ ходу ветки — точечный
+// минус за риск, оставленный на доске, каждой ветке — минус на сумму
+// точечных. Математика обмена, а не «есть защитник — значит безопасно»:
+// ферзь под конём стоит ~580 даже если рядом пешка. Каждое рискованное
+// место — отдельная пометка «как не надо» с ходом-виновником; Саб Risk
+// отдаёт всё стратегу на доработку и пересканирует ветку; всё ещё плохо
+// (или стратег ветку не отдал) — согласия нет, спор идёт в Eval.
 #include <algorithm>
 #include <functional>
 
@@ -11,10 +13,11 @@
 
 namespace se {
 
-namespace {
-
-// Сколько нашего материала висит без единого защитника в текущей позиции.
-int hanging_value(const Board& board, Color us) {
+// Риск позиции в сотых: то, что соперник заберёт уже следующим ходом.
+// Фигура без защитников — её полная цена; самый дешёвый атакующий дешевле
+// жертвы — разница цен (это и есть проигранный размен); атакующих больше,
+// чем защитников, — надбавка за осаду.
+int standing_risk(const Board& board, Color us) {
     Color them = opposite(us);
     int risk = 0;
     for (int i = 0; i < 64; ++i) {
@@ -22,27 +25,65 @@ int hanging_value(const Board& board, Color us) {
         Piece p = board.at(sq);
         if (p.type() == PieceType::NONE || p.color() != us) continue;
         if (p.type() == PieceType::KING) continue;
-        if (!get_attackers(board, them, sq)) continue;
-        if (get_attackers(board, us, sq).count() == 0) risk += piece_value(p.type());
+        Bitboard att = get_attackers(board, them, sq);
+        if (!att) continue;
+        const int val = piece_value(p.type());
+        Bitboard def = get_attackers(board, us, sq);
+        if (def.count() == 0) {
+            risk += val;
+            continue;
+        }
+        int att_min = 1 << 30;
+        int att_cnt = 0;
+        Bitboard bb = att;
+        while (bb) {
+            Square s(bb.pop());
+            Piece ap = board.at(s);
+            if (ap.type() != PieceType::NONE) {
+                att_min = std::min(att_min, piece_value(ap.type()));
+                ++att_cnt;
+            }
+        }
+        if (att_min < val) risk += val - att_min;
+        const int siege = att_cnt - static_cast<int>(def.count());
+        if (siege > 0) risk += AUDIT_REINF * siege;
     }
     return risk;
 }
 
-// Скан ветки: худший висяк вдоль линии и матует ли противник в конце.
-int scan_risk(Board& board, const Line& line, Color us, bool& mate_threat) {
-    int worst = 0;
+namespace {
+
+// Скан ветки: точечный риск после каждого ответа противника ложится на
+// наш предыдущий ход (это он его допустил/проигнорировал), плюс риск
+// листа — что соперник заберёт сразу после ветки — на всю ветку.
+int scan_risk(Board& board, Line& line, Color us, bool& mate_threat) {
+    const int n = static_cast<int>(line.seq.size());
+    line.ply_risk.assign(n, 0);
+    int total = 0;
     mate_threat = false;
-    for (int i = 0; i < static_cast<int>(line.seq.size()); ++i) {
+    for (int i = 0; i < n; ++i) {
         line_replay(board, line, i + 1);
-        worst = std::max(worst, hanging_value(board, us));
-        if (i % 2 == 1 && board.inCheck()) {
-            Movelist ml;
-            movegen::legalmoves(ml, board);
-            if (ml.empty()) mate_threat = true;  // конец ветки — наш мат
+        if (i % 2 == 1) {
+            if (i + 1 < n) {
+                const int r = standing_risk(board, us);
+                line.ply_risk[i - 1] = r;
+                total += r;
+            }
+            if (board.inCheck()) {
+                Movelist ml;
+                movegen::legalmoves(ml, board);
+                if (ml.empty()) mate_threat = true;  // конец ветки — нас матуют
+            }
         }
         for (int j = i; j >= 0; --j) board.unmakeMove(line.seq[j]);
     }
-    return worst;
+    if (!mate_threat) {
+        line_replay(board, line, n);
+        total += standing_risk(board, us);
+        for (int j = n - 1; j >= 0; --j) board.unmakeMove(line.seq[j]);
+    }
+    if (mate_threat) total += MATE_THREAT;
+    return total;
 }
 
 }  // namespace
@@ -58,36 +99,49 @@ void risk_review(Board& board, std::vector<Line>& lines, std::mt19937& rng,
 
         bool mate_threat = false;
         const int risk = scan_risk(board, line, us, mate_threat);
-        line.score -= risk / HANG_W;
+        line.score -= risk;
 
-        // Саб Risk: прямо очень плохо — возврат стратегу с пометками.
-        if (!mate_threat && risk < RISK_HARD) continue;
-
-        // Ход-виновник: наш ход пары, после которой висяк максимален.
-        Note n;
-        int worst_ply = 0, worst_val = -1;
-        for (int i = 0; i < static_cast<int>(line.seq.size()); ++i) {
-            line_replay(board, line, i + 1);
-            const int hr = hanging_value(board, us);
-            for (int j = i; j >= 0; --j) board.unmakeMove(line.seq[j]);
-            if (hr > worst_val) { worst_val = hr; worst_ply = 2 * (i / 2); }
+        // Точечные пометки: каждый рискованный наш ход — своя, с виновником.
+        int worst_ply = -1, worst_val = -1;
+        for (int i = 0; i < static_cast<int>(line.ply_risk.size()); i += 2) {
+            const int r = line.ply_risk[i];
+            if (r < RISK_NOTE_MIN) continue;
+            if (r > worst_val) {
+                worst_val = r;
+                worst_ply = i;
+            }
+            Note n;
+            n.domain = (i / 2 < static_cast<int>(line.tags.size()))
+                           ? line.tags[i / 2] : SEG_ATTACK;
+            n.bad  = line.seq[i];
+            n.text = "рискованное место: ход оставляет материал под разменом";
+            line.notes.push_back(n);
         }
-        n.domain = (worst_ply / 2 < static_cast<int>(line.tags.size()))
-                       ? line.tags[worst_ply / 2] : SEG_ATTACK;
-        n.bad    = line.seq[worst_ply];
-        n.text   = mate_threat ? "ветка ведет под мат" : "рискованное место";
-        line.notes.push_back(n);
+        if (mate_threat) {
+            const int last = (static_cast<int>(line.seq.size()) - 1) & ~1;
+            Note n;
+            n.domain = (last / 2 < static_cast<int>(line.tags.size()))
+                           ? line.tags[last / 2] : SEG_ATTACK;
+            n.bad  = line.seq[last];
+            n.text = "ветка ведет под мат";
+            line.notes.push_back(n);
+        }
 
-        const bool fixed = (n.domain == SEG_ATTACK)
+        // Саб Risk: ветка целиком слишком рискованна — стратегу на доработку.
+        if (risk < RISK_HARD) continue;
+        if (worst_ply < 0) worst_ply = 0;
+
+        const int domain = (worst_ply / 2 < static_cast<int>(line.tags.size()))
+                               ? line.tags[worst_ply / 2] : SEG_ATTACK;
+        const bool fixed = (domain == SEG_ATTACK)
                                ? pvp_rework_attack(board, line, line.notes)
                                : pve_rework_dev(board, line, line.notes);
         if (fixed) {
             bool mate2 = false;
             const int risk2 = scan_risk(board, line, us, mate2);
+            line.score = line_final_eval(board, line, us) - risk2;  // свежая цена
             if (mate2 || risk2 >= RISK_HARD) {
                 line.disputed = true;  // доработка не спасла — согласия нет
-            } else {
-                line.score -= risk2 / HANG_W;
             }
         } else {
             line.disputed = true;  // стратег ветку не отдал — суд у Eval

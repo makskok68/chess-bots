@@ -94,6 +94,8 @@ int alpha_beta(Board& board, Color perspective, int depth, int alpha, int beta) 
         auto it = g_leaf.find(h);
         if (it != g_leaf.end()) return it->second;
         int v = eval_module(board, perspective);
+        if (board.sideToMove() != perspective)
+            v -= standing_risk(board, perspective);  // соперник съест уже следующим ходом
         g_leaf[h] = v;
         return v;
     }
