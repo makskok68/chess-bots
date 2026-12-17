@@ -31,6 +31,14 @@ def add_notice(g, text):
     g["notices"] = g["notices"][-20:]
 
 
+def _annotated(g):
+    from server.move_rater import annotated_history
+    try:
+        return annotated_history(g)
+    except Exception:
+        return list(g["history_san"])
+
+
 def state(g):
     b = g["board"]
     ckey = g.get("commentator_key")
@@ -43,6 +51,7 @@ def state(g):
         "fen": b.fen(),
         "turn": "white" if b.turn else "black",
         "history": g["history_san"],
+        "history_annotated": _annotated(g),
         "white": g["white"],
         "black": g["black"],
         "status": g["status"],
@@ -117,6 +126,7 @@ def save_game(g):
         "commentator_key": g.get("commentator_key"),
         "ply": len(g["history_san"]),
         "history_san": list(g["history_san"]),
+        "history_tags": list(g.get("history_tags") or []),
         "updated_at": time.time(),
     }
     path = GAMES_DIR / f"{g['id']}.json"
@@ -188,6 +198,7 @@ def _game_from_record(record):
         "white": _side_spec(record.get("white")),
         "black": _side_spec(record.get("black")),
         "history_san": list(record.get("history_san", [])),
+        "history_tags": list(record.get("history_tags") or []),
         "status": record.get("status", "finished"),
         "result": record.get("result"),
         "notices": [],
@@ -242,6 +253,8 @@ def apply_move(g, move):
 
     san = b.san(move)
     g["history_san"].append(san)
+    from server.move_rater import rate_last_move
+    rate_last_move(g, fen_before, uci)
     captured = b.piece_at(move.to_square)
     prev_capture_val = g.get("cur_capture_val", 0)
     b.push(move)

@@ -15,6 +15,7 @@ GAMES_DIR.mkdir(exist_ok=True)
 BOT_MAX_ATTEMPTS = 3
 BB_TEST_TIMEOUT = 150
 DEFAULT_MOVETIME = 5000
+RATER_MOVETIME_MS = 100  # анализ ходов: 2 оценки рыбы на ход, в фоне игры
 
 # Уровни для UCI-движков, у которых нет записи в bb.json (реестр не в git:
 # на свежем клоне файл создаётся с нуля, и уровень надо брать отсюда).
