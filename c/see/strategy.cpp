@@ -48,25 +48,32 @@ void strategy_review(Board& board, std::vector<Line>& lines,
             const int upto = std::min(i + 1, static_cast<int>(line.seq.size()));
             line_replay(board, line, upto);
             const Verdict v = audit_position(board, us);
-            const int p = audit_penalty(v);
+            const int p = audit_penalty_full(v);
             const int tag = (i / 2 < static_cast<int>(line.tags.size()))
                                 ? line.tags[i / 2] : SEG_ATTACK;
             if (tag == SEG_DEV) {
                 dev_v.disasters += v.disasters;
                 dev_v.bads += v.bads;
                 dev_v.reinforcements += v.reinforcements;
+                dev_v.dev_gaps += v.dev_gaps;
+                dev_v.pawn_gaps += v.pawn_gaps;
+                dev_v.king_home += v.king_home;
                 if (p > worst_dev_p) { worst_dev_p = p; worst_dev = line.seq[i]; }
             } else {
                 atk_v.disasters += v.disasters;
                 atk_v.bads += v.bads;
                 atk_v.reinforcements += v.reinforcements;
+                atk_v.dev_gaps += v.dev_gaps;
+                atk_v.pawn_gaps += v.pawn_gaps;
+                atk_v.king_home += v.king_home;
                 if (p > worst_atk_p) { worst_atk_p = p; worst_atk = line.seq[i]; }
             }
             for (int j = upto - 1; j >= 0; --j) board.unmakeMove(line.seq[j]);
         }
 
-        const int dev_p = audit_penalty(dev_v);
-        const int atk_p = audit_penalty(atk_v);
+        // Приёмка — полным взглядом: тактика + развитие + структура пешек.
+        const int dev_p = audit_penalty_full(dev_v);
+        const int atk_p = audit_penalty_full(atk_v);
         const int weak = dev_p + atk_p;
         int score = line_final_eval(board, line, us) - weak / 2;
 

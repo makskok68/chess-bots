@@ -69,6 +69,9 @@ constexpr int PVP_CHECK_W    = 2;   // шах в стратегии PvP веси
 constexpr int AUDIT_DISASTER = 500;  // фигура висит без единого защитника
 constexpr int AUDIT_BAD      = 150;  // размен вниз
 constexpr int AUDIT_REINF    = 30;   // ценных фигур с дефицитом защиты
+constexpr int AUDIT_DEV      = 40;   // конь/слон всё ещё на исходной клетке
+constexpr int AUDIT_PAWN     = 35;   // сдвоенная или изолированная пешка
+constexpr int AUDIT_KING     = 30;   // король всё ещё на исходной клетке (не рокировался)
 constexpr int USABLE_MIN     = -200; // PvP-саб: после лучшего ответа хуже — дурит
 constexpr int DEV_ASK_FLOOR  = -80;  // Саб PvE: PvP ответил хуже — «слабо»
 constexpr int STRAT_MIN      = -100; // Саб Strategy: приёмка ниже — на доработку
@@ -161,11 +164,17 @@ void line_replay(Board& board, const Line& line, int plies);    // примен�
 int line_final_eval(Board& board, const Line& line, Color us);  // eval конца линии
 
 // ---- Саб-оценщики (audit.cpp) ----
-struct Verdict { int disasters = 0; int bads = 0; int reinforcements = 0; };
+struct Verdict {
+    int disasters = 0; int bads = 0; int reinforcements = 0;  // тактика
+    int dev_gaps = 0;   // лёгкие на исходных клетках
+    int pawn_gaps = 0;  // сдвоенные/изолированные пешки
+    int king_home = 0;  // король на исходной клетке
+};
 Verdict audit_position(const Board& board, Color us);
 int standing_risk(const Board& board, Color us);  // риск позиции в сотых (математика Risk)
 int king_risk(const Board& board, Color us);      // опасность короля: зона, щит, открытые линии
-int audit_penalty(const Verdict& v);
+int audit_penalty(const Verdict& v);        // тактический штраф — конвейер (PvE/PvP)
+int audit_penalty_full(const Verdict& v);   // полный штраф: тактика + развитие + структура — приёмка Стратега
 int pvp_ask(Board& board, Color us, int depth);              // «насколько хороша позиция»
 
 // ---- Конвейер ----

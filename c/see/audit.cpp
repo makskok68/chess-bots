@@ -36,11 +36,47 @@ Verdict audit_position(const Board& board, Color us) {
         if (att_min < piece_value(p.type())) ++v.bads;
         else if (att_cnt > static_cast<int>(def.count())) ++v.reinforcements;
     }
+
+    // Развитие: кони/слоны на исходных клетках — приёмке видно, кто не проснулся.
+    static const int HOME_MINORS[2][4] = {{1, 6, 2, 5}, {57, 62, 58, 61}};  // b1 g1 c1 f1 / b8 g8 c8 f8
+    const int* home = HOME_MINORS[us == Color::WHITE ? 0 : 1];
+    for (int k = 0; k < 4; ++k) {
+        const Piece p = board.at(Square(home[k]));
+        if (p.type() == PieceType::KNIGHT || p.type() == PieceType::BISHOP) ++v.dev_gaps;
+    }
+
+    // Пешечная структура: сдвоенные и изолированные — по файлам.
+    {
+        int pf[8] = {0};
+        for (int i = 0; i < 64; ++i) {
+            const Square sq(i);
+            const Piece p = board.at(sq);
+            if (p.type() == PieceType::PAWN && p.color() == us) ++pf[static_cast<int>(sq.file())];
+        }
+        for (int f = 0; f < 8; ++f) {
+            if (pf[f] > 1) v.pawn_gaps += pf[f] - 1;
+            if (pf[f] > 0 && (f == 0 || pf[f - 1] == 0) && (f == 7 || pf[f + 1] == 0)) ++v.pawn_gaps;
+        }
+    }
+
+    // Король дома, пока рокировка ещё жива: право есть, а он всё на e-файле —
+    // часть стратегии просрочена. Права сгорели — шума не делаем.
+    {
+        const Square ksq = board.kingSq(us);
+        if (board.castlingRights().has(us) &&
+            static_cast<int>(ksq.file()) == 4 &&
+            static_cast<int>(ksq.rank()) == (us == Color::WHITE ? 0 : 7)) ++v.king_home;
+    }
+
     return v;
 }
 
 int audit_penalty(const Verdict& v) {
     return AUDIT_DISASTER * v.disasters + AUDIT_BAD * v.bads + AUDIT_REINF * v.reinforcements;
+}
+
+int audit_penalty_full(const Verdict& v) {
+    return audit_penalty(v) + AUDIT_DEV * v.dev_gaps + AUDIT_PAWN * v.pawn_gaps + AUDIT_KING * v.king_home;
 }
 
 // «Насколько хороша позиция»: если ходить нам — лучший наш ответ, если
