@@ -44,14 +44,17 @@ constexpr int PVP_BUDGET_PCT    = 30;  // PvP + его саб-оценщик и 
 constexpr int STRAT_BUDGET_PCT  = 15;  // Strategy + Саб Strategy
 constexpr int RISK_BUDGET_PCT   = 10;  // Risk + Саб Risk; остаток — спор и Eval
 
-// PvE: ветка — 4 ply наших ходов с ответами противника.
-constexpr int PVE_PLIES      = 4;
+// PvE: фундамент ветки — 3 ply (наш, ответ, наш). Заканчивается НАШИМ
+// ходом: PvE отдаёт PvP ветку с угрозой на столе — он единственный, кто
+// думает про развитие, фундамент всегда его.
+constexpr int PVE_PLIES      = 3;
 constexpr int PVE_REPLY_D    = 2;   // глубина выбора ответа противника
 constexpr int DEV_MIN_BRANCH = 2;   // меньше кандидатов — PvE пасует фолбэку
 
-// PvP: достройка атакой — 4 ply поверх ветки PvE (две волны атаки,
-// Саб PvP проверяет каждую), уровень PvE, не меньше.
-constexpr int PVP_PLIES      = 4;
+// PvP: эстафета — 5 ply поверх ветки PvE: сначала ответ противника на
+// угрозу PvE (1 ply), потом две волны атаки (наш ход + ответ, Саб PvP
+// проверяет каждую).
+constexpr int PVP_PLIES      = 5;
 constexpr int PVP_FINAL      = 5;   // PvP обрабатывает первые 5 веток
 constexpr int PVP_EVAL_W     = 150; // повышенный eval: вес x1.5
 constexpr int PVP_CHECK_W    = 2;   // шах в стратегии PvP весит вдвое

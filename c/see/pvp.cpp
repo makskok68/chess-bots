@@ -1,8 +1,9 @@
-// See (¿¿¿) — PvP, Атакующий: достраивает готовые ветки PvE стратегией
-// атаки — PVP_PLIES ply поверх ветки (две волны: наше взятие/шах и ответ
-// противника, уровень PvE, не меньше), eval на его этапе весит x1.5,
-// шах x2. Его Саб-оценщик проверяет каждую волну: дурит — PvP переделывает
-// только атаковую часть, развитие не трогает.
+// See (¿¿¿) — PvP, Атакующий: принимает от PvE ветку-эстафету (3 ply,
+// кончается НАШИМ ходом — угроза на столе) и достраивает битвой: ответ
+// противника на угрозу + две волны атаки (наше взятие/шах и ответ
+// противника), eval на его этапе весит x1.5, шах x2. Его Саб-оценщик
+// проверяет каждую волну: дурит — PvP переделывает только атаковую
+// часть, развитие не трогает.
 #include <algorithm>
 #include <functional>
 
@@ -55,22 +56,44 @@ bool extend_wave(Board& board, Line& line, Color us, const std::vector<Note>& an
     return false;
 }
 
-// Все волны атаки разом. Перебирает по волне, пока Саб принимает и ply
-// остаются; после успеха — цена конца линии с весом x1.5.
+// Все волны атаки разом. Эстафета от PvE: его ветка кончается НАШИМ
+// ходом (угроза на столе), поэтому PvP начинает с ответа противника на
+// эту угрозу, потом волны (наш удар + ответ). Перебирает по волне, пока
+// Саб принимает и бюджет ply остаётся; после успеха — цена конца линии
+// с весом x1.5.
 bool extend_attack_full(Board& board, Line& line, Color us, const std::vector<Note>& anti) {
-    const int base = static_cast<int>(line.seq.size());
+    int budget = PVP_PLIES;
     int bonus = 0;
     bool any = false;
-    for (int wave = 0; wave < PVP_PLIES / 2; ++wave) {
+    bool reply_ply = false;
+
+    if (board.sideToMove() != us) {
+        const Move r = best_reply(board, us);
+        if (r == Move{}) return false;  // партия кончилась на конце PvE
+        board.makeMove(r);
+        line.seq.push_back(r);
+        reply_ply = true;
+        --budget;
+    }
+
+    while (budget >= 2) {
         int wave_bonus = 0;
         if (!extend_wave(board, line, us, anti, wave_bonus)) break;
         bonus += wave_bonus;
+        budget -= 2;
         any = true;
     }
-    if (!any) return false;
+    if (!any) {
+        if (reply_ply) {
+            // волн не случилось: голый ответ противника — не работа PvP,
+            // ветка откатывается к концу PvE как была
+            board.unmakeMove(line.seq.back());
+            line.seq.pop_back();
+        }
+        return false;
+    }
 
     // доска уже на конце достроенной линии — цена берётся с неё
-    (void)base;
     int final = eval_module(board, us);
     if (board.inCheck()) {
         Movelist eml;
