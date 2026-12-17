@@ -573,14 +573,20 @@
   padding: 12px 16px;
   box-shadow: var(--elev-3);
   cursor: pointer;
-  animation: grade-pop .2s ease;
 }
+.grade-card.is-open { animation: grade-glitch .42s steps(9, end); }
 .grade-card__head {
   display: flex;
   align-items: center;
   gap: 8px;
   font-weight: 600;
   font-size: .95rem;
+  animation: grade-flicker .42s steps(3, end);
+}
+.grade-card__move {
+  font-family: "Roboto Mono", ui-monospace, monospace;
+  font-size: 1rem;
+  text-shadow: 1px 0 rgba(250,65,45,.35), -1px 0 rgba(98,153,216,.35);
 }
 .grade-card__glyph { font-size: 1.15rem; }
 .grade-card__drop { color: var(--on-surface-variant); font-weight: 500; }
@@ -611,3 +617,34 @@
   from { opacity: 0; transform: translateX(var(--grade-x, -50%)) translateY(-8px); }
 }
 .grade-card { --grade-x: 0; }
+
+/* выезжает из места нажатия с поломкой */
+@keyframes grade-glitch {
+  0% {
+    opacity: 0;
+    transform: scale(.7) skewX(6deg);
+    clip-path: inset(0 0 78% 0);
+  }
+  22% {
+    opacity: 1;
+    transform: translate(3px, -2px) skewX(-5deg) scale(.88);
+    clip-path: inset(24% 0 40% 0);
+  }
+  44% {
+    transform: translate(-3px, 1px) skewX(4deg) scale(.95);
+    clip-path: inset(56% 0 8% 0);
+  }
+  66% {
+    transform: translate(2px, 0) skewX(-2deg) scale(.99);
+    clip-path: inset(12% 0 22% 0);
+  }
+  100% {
+    transform: none;
+    clip-path: none;
+  }
+}
+@keyframes grade-flicker {
+  0%, 100% { opacity: 1; }
+  40% { opacity: .35; }
+  70% { opacity: .8; }
+}

@@ -320,7 +320,7 @@ function showGradePill(tag) {
   }, 2600);
 }
 
-function showGradeCard(tag) {
+function showGradeCard(tag, origin) {
   if (!gradeCard) return;
   clearTimeout(gradeCardTimer);
   const info = TAG_INFO[tag.tag] || { label: tag.tag };
@@ -329,14 +329,19 @@ function showGradeCard(tag) {
     : '';
   gradeCard.innerHTML = '';
   gradeCard.dataset.tag = tag.tag;
+  gradeCard.classList.remove('is-open');
   const head = document.createElement('div');
   head.className = 'grade-card__head';
+  const m = document.createElement('span');
+  m.className = 'grade-card__move';
+  m.textContent = tagText(tag);
   const g = document.createElement('span');
   g.className = 'grade-card__glyph';
   g.textContent = tag.glyph || '·';
   const t = document.createElement('span');
+  t.className = 'grade-card__label';
   t.textContent = info.label;
-  head.append(g, t);
+  head.append(m, g, t);
   if (drop) {
     const d = document.createElement('span');
     d.className = 'grade-card__drop';
@@ -357,6 +362,22 @@ function showGradeCard(tag) {
     gradeCard.appendChild(fx);
   }
   gradeCard.hidden = false;
+  if (origin && origin.getBoundingClientRect) {
+    const r = origin.getBoundingClientRect();
+    const cw = Math.min(360, window.innerWidth - 24);
+    const ch = gradeCard.offsetHeight;
+    let x = r.left + r.width / 2 - cw / 2;
+    x = Math.max(12, Math.min(window.innerWidth - cw - 12, x));
+    let y = r.bottom + 8;
+    if (y + ch > window.innerHeight - 12) y = Math.max(12, r.top - ch - 8);
+    gradeCard.style.right = 'auto';
+    gradeCard.style.bottom = 'auto';
+    gradeCard.style.left = x + 'px';
+    gradeCard.style.top = y + 'px';
+    gradeCard.style.maxWidth = cw + 'px';
+  }
+  void gradeCard.offsetWidth;
+  gradeCard.classList.add('is-open');
   gradeCardTimer = setTimeout(() => { gradeCard.hidden = true; }, 6000);
 }
 
@@ -389,7 +410,7 @@ function renderHistory() {
     }
     if (tag && tag.tag) {
       ply.classList.add('is-clickable');
-      ply.addEventListener('click', () => showGradeCard(tag));
+      ply.addEventListener('click', e => showGradeCard(tag, e.currentTarget));
     }
     if (i === list.length - 1) ply.classList.add('is-last');
     ply.textContent = tag ? tagText(tag) : san;
