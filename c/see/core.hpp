@@ -165,9 +165,9 @@ void line_replay(Board& board, const Line& line, int plies);    // примен�
 int line_final_eval(Board& board, const Line& line, Color us);  // eval конца линии
 
 constexpr int PSYCH_MIN_PLIES = 8;    // минимум выборки (ply абонента)
-constexpr int PSYCH_MAX_PLIES = 15;   // наблюдаем только первые ply абонента
+constexpr int PSYCH_MAX_PLIES = 30;   // наблюдаем первые ply абонента
 constexpr int PSYCH_MIN_OPP   = 3;    // минимум случаев «у него был выбор»
-constexpr int PSYCH_READY_PCT = 60;   // порог приговора
+constexpr int PSYCH_READY_PCT = 70;   // порог приговора
 constexpr int PSYCH_CAP_W     = 250;  // максимум тяги к взятиям
 constexpr int PSYCH_CHECK_W   = 150;  // максимум тяги к шахам
 
