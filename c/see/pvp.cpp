@@ -61,8 +61,9 @@ bool extend_wave(Board& board, Line& line, Color us, const std::vector<Note>& an
 // эту угрозу, потом волны (наш удар + ответ). Перебирает по волне, пока
 // Саб принимает и бюджет ply остаётся; после успеха — цена конца линии
 // с весом x1.5.
-bool extend_attack_full(Board& board, Line& line, Color us, const std::vector<Note>& anti) {
-    int budget = PVP_PLIES;
+bool extend_attack_full(Board& board, Line& line, Color us, const std::vector<Note>& anti,
+                        int pvp_budget) {
+    int budget = pvp_budget;
     int bonus = 0;
     bool any = false;
     bool reply_ply = false;
@@ -108,7 +109,7 @@ bool extend_attack_full(Board& board, Line& line, Color us, const std::vector<No
 }  // namespace
 
 void pvp_extend(Board& board, std::vector<Line>& lines, const std::vector<Note>& anti,
-                long long deadline_ms, const std::function<long long()>& elapsed_ms) {
+                const Directive& dir, long long deadline_ms, const std::function<long long()>& elapsed_ms) {
     Color us = board.sideToMove();
     const int n = std::min<int>(PVP_FINAL, static_cast<int>(lines.size()));
     for (int i = 0; i < n; ++i) {
@@ -116,7 +117,7 @@ void pvp_extend(Board& board, std::vector<Line>& lines, const std::vector<Note>&
         Line& line = lines[i];
         const int n_seq = static_cast<int>(line.seq.size());
         line_replay(board, line, n_seq);
-        extend_attack_full(board, line, us, anti);
+        extend_attack_full(board, line, us, anti, dir.pvp);
         for (int j = static_cast<int>(line.seq.size()) - 1; j >= 0; --j)
             board.unmakeMove(line.seq[j]);
     }
@@ -143,7 +144,8 @@ bool pvp_rework_attack(Board& board, Line& line, const std::vector<Note>& anti) 
     std::vector<Note> anti2 = anti;
     anti2.insert(anti2.end(), line.notes.begin(), line.notes.end());
 
-    const bool ok = extend_attack_full(board, line, us, anti2);
+    const int pvp_budget = strategy_directive(board, us).pvp;
+    const bool ok = extend_attack_full(board, line, us, anti2, pvp_budget);
     for (int j = static_cast<int>(line.seq.size()) - 1; j >= 0; --j)
         board.unmakeMove(line.seq[j]);
     if (!ok) {

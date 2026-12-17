@@ -37,6 +37,8 @@ RootResult go(Board& board, std::mt19937& rng, long long movetime_ms, int max_de
 
     // Анти-знание умерших планов: «как не надо» переживает свои ходы.
     const std::vector<Note> anti = plan_cache_notes();
+    // Директива Стратега: как делить бюджет ветки между PvE и PvP.
+    const Directive dir = strategy_directive(board, board.sideToMove());
 
     // 1) Воскрешение планов из кеша.
     std::vector<Line> plans = plan_cache_probe(board);
@@ -44,17 +46,17 @@ RootResult go(Board& board, std::mt19937& rng, long long movetime_ms, int max_de
         const long long plan_deadline = stage(25);
         for (Line& pl : plans) {
             if (elapsed_ms() > plan_deadline) break;
-            if (static_cast<int>(pl.seq.size()) < PVE_PLIES)
-                pve_complete(board, pl, anti);  // PvE: достроить развитие
+            if (static_cast<int>(pl.seq.size()) < dir.pve)
+                pve_complete(board, pl, anti, dir);  // PvE: достроить развитие
         }
-        pvp_extend(board, plans, anti, plan_deadline, elapsed_ms);  // PvP: битва
+        pvp_extend(board, plans, anti, dir, plan_deadline, elapsed_ms);  // PvP: битва
         strategy_review(board, plans, plan_deadline, elapsed_ms);   // приёмка
     }
 
     // 2) Свежий конвейер.
     std::vector<Line> lines;
-    if (pve_build(board, lines, anti, stage(PVE_BUDGET_PCT), elapsed_ms)) {
-        pvp_extend(board, lines, anti,
+    if (pve_build(board, lines, anti, dir, stage(PVE_BUDGET_PCT), elapsed_ms)) {
+        pvp_extend(board, lines, anti, dir,
                    stage(PVE_BUDGET_PCT + PVP_BUDGET_PCT), elapsed_ms);
         if (!lines.empty()) {
             strategy_review(board, lines,
@@ -103,7 +105,7 @@ RootResult go(Board& board, std::mt19937& rng, long long movetime_ms, int max_de
         const int pool = std::max(1, static_cast<int>(top.size()) / 2);
         std::uniform_int_distribution<int> dist(0, pool - 1);
         const Line* chosen = top[dist(rng)];
-        std::cout << "info depth " << PVE_PLIES + PVP_PLIES << " score cp "
+        std::cout << "info depth " << dir.pve + dir.pvp << " score cp "
                   << chosen->score << " time " << elapsed_ms() << "\n";
         return {uci::moveToUci(chosen->seq[0]), chosen->score};
     }

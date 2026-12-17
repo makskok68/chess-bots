@@ -44,17 +44,23 @@ constexpr int PVP_BUDGET_PCT    = 30;  // PvP + его саб-оценщик и 
 constexpr int STRAT_BUDGET_PCT  = 15;  // Strategy + Саб Strategy
 constexpr int RISK_BUDGET_PCT   = 10;  // Risk + Саб Risk; остаток — спор и Eval
 
-// PvE: фундамент ветки — 3 ply (наш, ответ, наш). Заканчивается НАШИМ
-// ходом: PvE отдаёт PvP ветку с угрозой на столе — он единственный, кто
-// думает про развитие, фундамент всегда его.
-constexpr int PVE_PLIES      = 3;
-constexpr int PVE_REPLY_D    = 2;   // глубина выбора ответа противника
-constexpr int DEV_MIN_BRANCH = 2;   // меньше кандидатов — PvE пасует фолбэку
+// Эстафета PvE→PvP: общий бюджет ветки делит Стратег — директивой по
+// дефициту развития. PvE кладёт фундамент нечётной длины (кончается НАШИМ
+// ходом — угроза на столе), PvP достраивает битвой остаток (ответ против-
+// ника на угрозу + волны). Развитие думает только PvE, поэтому фундамент
+// всегда его; когда фигуры развиты — Стратег отдаёт бюджет бою.
+constexpr int LINE_TOTAL_PLIES = 10; // бюджет ветки на все про все
+constexpr int PVE_PLIES_MIN    = 3;  // фундамент: минимум развития
+constexpr int PVE_PLIES_MAX    = 7;  // фундамент: максимум, пока бой не забрал
+constexpr int PVE_REPLY_D      = 2;   // глубина выбора ответа противника
+constexpr int DEV_MIN_BRANCH   = 2;   // меньше кандидатов — PvE пасует фолбэку
 
-// PvP: эстафета — 5 ply поверх ветки PvE: сначала ответ противника на
-// угрозу PvE (1 ply), потом две волны атаки (наш ход + ответ, Саб PvP
-// проверяет каждую).
-constexpr int PVP_PLIES      = 5;
+// Директива Стратега: сколько ply фундамента (PvE) и сколько боя (PvP).
+struct Directive {
+    int pve;
+    int pvp;
+};
+Directive strategy_directive(const Board& board, Color us);
 constexpr int PVP_FINAL      = 5;   // PvP обрабатывает первые 5 веток
 constexpr int PVP_EVAL_W     = 150; // повышенный eval: вес x1.5
 constexpr int PVP_CHECK_W    = 2;   // шах в стратегии PvP весит вдвое
@@ -165,15 +171,18 @@ int pvp_ask(Board& board, Color us, int depth);              // «насколь
 // ---- Конвейер ----
 // pve.cpp — PvE строит ветки; Саб PvE внутри: слабо — переделывает сам.
 bool pve_build(Board& board, std::vector<Line>& lines, const std::vector<Note>& anti,
+               const Directive& dir,
                long long deadline_ms, const std::function<long long()>& elapsed_ms);
 // pvp.cpp — PvP достраивает атакой; Саб PvP внутри: дурит — переделывает атаку.
 void pvp_extend(Board& board, std::vector<Line>& lines, const std::vector<Note>& anti,
+                const Directive& dir,
                 long long deadline_ms, const std::function<long long()>& elapsed_ms);
 // Частичная перегенерация (по меткам), зовут Strategy/Risk/Eval.
 bool pve_rework_dev(Board& board, Line& line, const std::vector<Note>& anti);
 bool pvp_rework_attack(Board& board, Line& line, const std::vector<Note>& anti);
 // Достроить короткую ветку до PvE-длины (для воскресших планов кеша).
-void pve_complete(Board& board, Line& line, const std::vector<Note>& anti);
+void pve_complete(Board& board, Line& line, const std::vector<Note>& anti,
+                  const Directive& dir);
 // strategy.cpp — Strategy: приёмка готовой ветки целиком; Саб Strategy
 // возвращает конкретные моменты на доработку (развитие или битва).
 void strategy_review(Board& board, std::vector<Line>& lines,

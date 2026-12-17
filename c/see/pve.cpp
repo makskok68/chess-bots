@@ -66,9 +66,10 @@ Move our_next(Board& board, Color us, const std::vector<Note>& anti, int& tag) {
 // Достраивает ветку до PVE_PLIES с позиции её начала (line.seq уже с ходами).
 // Отматывает доску. Ответы противника — лучшее против нас; инвариант: наши
 // ходы на чётных индексах seq, у каждого нашего хода не более одного ответа.
-void fill_line(Board& board, Line& line, Color us, const std::vector<Note>& anti) {
+void fill_line(Board& board, Line& line, Color us, const std::vector<Note>& anti,
+               int pve_plies) {
     for (int i = 0; i < static_cast<int>(line.seq.size()); ++i) board.makeMove(line.seq[i]);
-    while (static_cast<int>(line.seq.size()) < PVE_PLIES) {
+    while (static_cast<int>(line.seq.size()) < pve_plies) {
         Move m{};
         int tag = SEG_ATTACK;
         if (board.sideToMove() == us) {
@@ -88,7 +89,7 @@ void fill_line(Board& board, Line& line, Color us, const std::vector<Note>& anti
 }  // namespace
 
 bool pve_build(Board& board, std::vector<Line>& lines, const std::vector<Note>& anti,
-               long long deadline_ms, const std::function<long long()>& elapsed_ms) {
+               const Directive& dir, long long deadline_ms, const std::function<long long()>& elapsed_ms) {
     Color us = board.sideToMove();
     Movelist ml;
     movegen::legalmoves(ml, board);
@@ -123,7 +124,7 @@ bool pve_build(Board& board, std::vector<Line>& lines, const std::vector<Note>& 
         Line line;
         line.seq.push_back(c.m);
         line.tags.push_back(c.tag);
-        fill_line(board, line, us, anti);
+        fill_line(board, line, us, anti, dir.pve);
         const int n = static_cast<int>(line.seq.size());
         line_replay(board, line, n);
         const Verdict v = audit_position(board, us);
@@ -182,7 +183,7 @@ bool pve_rework_dev(Board& board, Line& line, const std::vector<Note>& anti) {
     line.tags.resize(at);
     line.seq.push_back(best);
     line.tags.push_back(SEG_DEV);
-    fill_line(board, line, us, anti2);
+    fill_line(board, line, us, anti2, strategy_directive(board, us).pve);
 
     bool has_atk = false;
     for (int t : line.tags)
@@ -196,8 +197,9 @@ bool pve_rework_dev(Board& board, Line& line, const std::vector<Note>& anti) {
 }
 
 // Достроить короткую ветку до PvE-длины (воскресшие планы кеша, доработки).
-void pve_complete(Board& board, Line& line, const std::vector<Note>& anti) {
-    fill_line(board, line, board.sideToMove(), anti);
+void pve_complete(Board& board, Line& line, const std::vector<Note>& anti,
+                  const Directive& dir) {
+    fill_line(board, line, board.sideToMove(), anti, dir.pve);
 }
 
 }  // namespace se

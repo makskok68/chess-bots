@@ -10,6 +10,27 @@
 
 namespace se {
 
+// Директива Стратега: как делить бюджет ветки (10 ply) между фундаментом
+// развития (PvE) и боем (PvP). Смотрит на дефицит развития и спящего
+// короля: фигуры дома — фундаменту больше, всё развито — бюджет бою.
+Directive strategy_directive(const Board& board, Color us) {
+    const int deficit = undeveloped_units(board, us);
+    const Square ksq = board.kingSq(us);
+    const int home = (us == Color::WHITE) ? 0 : 7;
+    int urge = 0;
+    if (deficit >= 3) ++urge;   // половина двора дома
+    if (deficit >= 5) ++urge;   // весь двор дома
+    // король спит на e-файле в молодой партии — рокировка не обсуждается
+    if (static_cast<int>(ksq.file()) == 4 &&
+        static_cast<int>(ksq.rank()) == home &&
+        board.fullMoveNumber() <= OPENING_MAX_MOVE) ++urge;
+    const int max_urge = (PVE_PLIES_MAX - PVE_PLIES_MIN) / 2;
+    Directive d;
+    d.pve = PVE_PLIES_MIN + 2 * std::min(urge, max_urge);
+    d.pvp = LINE_TOTAL_PLIES - d.pve;
+    return d;
+}
+
 void strategy_review(Board& board, std::vector<Line>& lines,
                      long long deadline_ms, const std::function<long long()>& elapsed_ms) {
     Color us = board.sideToMove();
