@@ -303,7 +303,7 @@ function tagText(t) { return t.glyph ? t.san + t.glyph : t.san; }
 function hideGradeBubble() {
   clearTimeout(gradeBubbleTimer);
   if (gradeBubble) {
-    gradeBubble.classList.remove('is-open', 'is-above');
+    gradeBubble.classList.remove('is-open', 'is-above', 'is-anchor-left', 'is-anchor-right');
     gradeBubble.hidden = true;
   }
 }
@@ -348,14 +348,19 @@ function showGradeBubble(tag, origin) {
   let x = r.left + r.width / 2 - bw / 2;
   x = Math.max(12, Math.min(window.innerWidth - bw - 12, x));
   let y = r.bottom + 18;
-  if (y + bh > window.innerHeight - 12) {
+  const above = y + bh > window.innerHeight - 12;
+  if (above) {
     y = Math.max(12, r.top - bh - 18);
     gradeBubble.classList.add('is-above');
   }
   gradeBubble.style.left = x + 'px';
   gradeBubble.style.top = y + 'px';
-  const caretX = Math.max(14, Math.min(bw - 14, r.left + r.width / 2 - x));
-  gradeBubble.style.setProperty('--caret-x', caretX + 'px');
+  const anchorX = Math.max(14, Math.min(bw - 14, r.left + r.width / 2 - x));
+  gradeBubble.style.setProperty('--caret-x', anchorX + 'px');
+  gradeBubble.classList.toggle('is-anchor-left', !above
+    ? anchorX < bw / 2 : anchorX >= bw / 2);
+  gradeBubble.classList.toggle('is-anchor-right', !above
+    ? anchorX >= bw / 2 : anchorX < bw / 2);
   void gradeBubble.offsetWidth;
   gradeBubble.classList.add('is-open');
   gradeBubbleTimer = setTimeout(hideGradeBubble, 4200);

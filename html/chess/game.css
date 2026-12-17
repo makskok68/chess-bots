@@ -550,31 +550,25 @@
   content: '';
   position: absolute;
   top: -10px; left: 0; right: 0;
-  height: 2px;
-  border-radius: 1px;
-  background: var(--bubble-border);
+  height: 4px;
+  border-radius: 4px;
+  background: var(--primary);
   transform-origin: var(--caret-x, 50%) center;
 }
 .grade-bubble.is-open::before { animation: grade-strip .22s ease-out both; }
-/* ^ — собственная крышка бабла */
-.grade-bubble::after {
-  content: '';
-  position: absolute;
-  top: -14.5px;
-  left: var(--caret-x, 50%);
-  width: 9px; height: 9px;
-  transform: translateX(-50%) rotate(45deg);
-  background: var(--bubble-bg);
-  border-top: 1px solid var(--bubble-border);
-  border-left: 1px solid var(--bubble-border);
-}
-.grade-bubble.is-open::after { animation: grade-caret-in .2s ease-out .13s both; }
+/* указатель на ход — по-материаловски: угол 4px в его сторону,
+   как у бабла комментатора угол смотрит на аватарку */
+.grade-bubble.is-anchor-left { border-top-left-radius: 4px; }
+.grade-bubble.is-anchor-right { border-top-right-radius: 4px; }
+.grade-bubble.is-above { margin-top: 0; margin-bottom: 18px; }
 .grade-bubble.is-above::before { top: auto; bottom: -10px; }
-.grade-bubble.is-above::after {
-  top: auto; bottom: -14.5px;
-  border-top: 0; border-left: 0;
-  border-bottom: 1px solid var(--bubble-border);
-  border-right: 1px solid var(--bubble-border);
+.grade-bubble.is-above.is-anchor-left {
+  border-top-left-radius: 14px;
+  border-bottom-left-radius: 4px;
+}
+.grade-bubble.is-above.is-anchor-right {
+  border-top-right-radius: 14px;
+  border-bottom-right-radius: 4px;
 }
 .grade-bubble__head { font-weight: 600; }
 .grade-bubble__glyph { margin-right: 2px; }
@@ -605,7 +599,4 @@
 }
 @keyframes grade-pop {
   from { opacity: 0; transform: translateY(-5px) scale(.96); }
-}
-@keyframes grade-caret-in {
-  from { opacity: 0; }
 }
