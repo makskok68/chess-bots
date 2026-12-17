@@ -4,12 +4,14 @@
 //      места уходят на доработку тем же PvE/PvP;
 //   2) свежий конвейер: PvE → PvP (→ Саб-оценщики внутри);
 //   3) слияние — планы и новые ветки конкурируют на равных;
-//   4) Strategy приёмку уже прошёл, Risk сканит всех, спор — в Eval;
-//   5) выбор лучшей ветки (пул в окне POOL_WINDOW, случай из верхней
+//   4) Multi — шахтёр: спускается только когда сверху сказали «бро,
+//      мы бессильны» — конвейер и планы не дали ни одной ветки;
+//   5) Strategy приёмку уже прошёл, Risk сканит всех, спор — в Eval;
+//   6) выбор лучшей ветки (пул в окне POOL_WINDOW, случай из верхней
 //      половины) и сохранение набора в кеш планов.
 // Бюджет — 5 секунд на все про все: PvE 35%, PvP 30%, Strategy 15%,
-// Risk 10%, планы и спор — остальное. Когда ветки не сложились —
-// последний вдох — multi.cpp (Alpha-Beta по корню).
+// Risk 10%, планы и спор — остальное. Когда даже Multi не накопал —
+// его последний вдох (Alpha-Beta по корню) в multi.cpp.
 
 #include <algorithm>
 #include <chrono>
@@ -101,29 +103,25 @@ RootResult go(Board& board, std::mt19937& rng, long long movetime_ms, int max_de
         }
     }
 
-    // 2б) Multi: второй кризис личности — здравый взгляд со стороны.
-    // Сам строит (Alpha-Beta), сам чинит (вторичный Alpha-Beta), потом
-    // несёт ветки на общую шкалу дома — приёмка Стратега, как у кеша.
-    if (elapsed_ms() < budget) {
-        std::vector<Line> multi_lines;
-        multi_review(board, multi_lines, rng,
-                     stage(PVE_BUDGET_PCT + PVP_BUDGET_PCT + STRAT_BUDGET_PCT +
-                           RISK_BUDGET_PCT + MULTI_BUDGET_PCT),
-                     elapsed_ms);
-        if (!multi_lines.empty()) {
-            strategy_review(board, multi_lines,
-                            stage(PVE_BUDGET_PCT + PVP_BUDGET_PCT + STRAT_BUDGET_PCT +
-                                  RISK_BUDGET_PCT + MULTI_BUDGET_PCT),
-                            elapsed_ms);
-        }
-        lines.insert(lines.end(),
-                     std::make_move_iterator(multi_lines.begin()),
-                     std::make_move_iterator(multi_lines.end()));
-    }
-
     // 3) Слияние и Risk по всем готовым веткам.
     lines.insert(lines.end(), std::make_move_iterator(plans.begin()),
                  std::make_move_iterator(plans.end()));
+
+    // 4) Multi — шахтёр: спускается, только когда сказали «бессильны» —
+    // конвейер и воскресшие планы не дали ни одной ветки. Сам строит
+    // (Alpha-Beta), сам чинит (вторичный Alpha-Beta), потом несёт на
+    // общую станцию: Risk сканит и его ветки наравне со всеми.
+    if (lines.empty() && elapsed_ms() < budget) {
+        std::vector<Line> multi_lines;
+        multi_review(board, multi_lines, rng, budget, elapsed_ms);
+        if (!multi_lines.empty()) {
+            strategy_review(board, multi_lines, budget, elapsed_ms);
+            lines.insert(lines.end(),
+                         std::make_move_iterator(multi_lines.begin()),
+                         std::make_move_iterator(multi_lines.end()));
+        }
+    }
+
     std::stable_sort(lines.begin(), lines.end(),
                      [](const Line& a, const Line& b) { return a.score > b.score; });
     if (!lines.empty()) {
