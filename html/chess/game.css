@@ -509,7 +509,11 @@
 .see-attempt[hidden] { display: none; }
 
 /* ===== Метки ходов (цена хода, механика Chess.com) ===== */
-.history__ply.is-clickable { cursor: pointer; }
+/* state layer M3: нажатый ход темнеет на 12% */
+.history__ply.is-clickable { cursor: pointer; transition: background 150ms var(--ease-standard); }
+.history__ply.is-clickable:active {
+  background: color-mix(in srgb, var(--on-surface) 12%, var(--surface-variant));
+}
 .history__ply.is-tag--brilliant { color: var(--tag-brilliant); box-shadow: inset 0 0 0 1.5px var(--tag-brilliant); }
 .history__ply.is-tag--great     { color: var(--tag-great);     box-shadow: inset 0 0 0 1.5px var(--tag-great); }
 .history__ply.is-tag--best      { color: var(--tag-best);      box-shadow: inset 0 0 0 1.5px var(--tag-best); }
@@ -544,7 +548,12 @@
   cursor: pointer;
 }
 .grade-bubble.is-above { margin-top: 0; margin-bottom: 18px; }
-.grade-bubble.is-open { animation: grade-pop .26s ease-out .13s both; }
+.grade-bubble.is-open {
+  animation: grade-in var(--dur-enter) var(--ease-emph-decel) 100ms both;
+  transform-origin: var(--caret-x, 50%) top;
+}
+.grade-bubble.is-open.is-above { transform-origin: var(--caret-x, 50%) bottom; }
+.grade-bubble.is-closing { animation: grade-out var(--dur-exit) var(--ease-emph-accel) both; }
 /* полоска на месте ^: разъезжается от точки крепления */
 .grade-bubble::before {
   content: '';
@@ -555,7 +564,7 @@
   background: var(--primary);
   transform-origin: var(--caret-x, 50%) center;
 }
-.grade-bubble.is-open::before { animation: grade-strip .22s ease-out both; }
+.grade-bubble.is-open::before { animation: grade-strip 300ms var(--ease-emph-decel) both; }
 /* указатель — врез в полоску: линия цельная, из неё в точке крепления
    вырастает треугольный зубец к ходу */
 .grade-bubble.is-above { margin-top: 0; margin-bottom: 18px; }
@@ -603,6 +612,9 @@
 @keyframes grade-strip {
   from { transform: scaleX(0); }
 }
-@keyframes grade-pop {
-  from { opacity: 0; transform: translateY(-5px) scale(.96); }
+@keyframes grade-in {
+  from { opacity: 0; transform: scale(.85); }
+}
+@keyframes grade-out {
+  to { opacity: 0; transform: scale(.9); }
 }

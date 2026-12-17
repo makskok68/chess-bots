@@ -297,20 +297,27 @@ const TAG_INFO = {
 };
 const gradeBubble = document.getElementById('gradeBubble');
 let gradeBubbleTimer = null;
+let gradeCloseTimer = null;
 
 function tagText(t) { return t.glyph ? t.san + t.glyph : t.san; }
 
 function hideGradeBubble() {
   clearTimeout(gradeBubbleTimer);
-  if (gradeBubble) {
-    gradeBubble.classList.remove('is-open', 'is-above');
+  if (!gradeBubble || gradeBubble.hidden) return;
+  clearTimeout(gradeCloseTimer);
+  gradeBubble.classList.remove('is-open');
+  gradeBubble.classList.add('is-closing');
+  gradeCloseTimer = setTimeout(() => {
+    gradeBubble.classList.remove('is-closing', 'is-above');
     gradeBubble.hidden = true;
-  }
+  }, 200);
 }
 
 function showGradeBubble(tag, origin) {
   if (!gradeBubble) return;
   clearTimeout(gradeBubbleTimer);
+  clearTimeout(gradeCloseTimer);
+  gradeBubble.classList.remove('is-closing');
   const info = TAG_INFO[tag.tag] || { label: tag.tag };
   const drop = typeof tag.drop_wp === 'number' && tag.drop_wp !== 0
     ? (tag.drop_wp > 0 ? ` −${tag.drop_wp}%` : ` +${Math.abs(tag.drop_wp)}%`)
