@@ -27,6 +27,7 @@ import argparse
 import glob
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -155,7 +156,7 @@ class SeeWitness:
         self._send(f"position startpos moves {' '.join(moves)}")
         self._send(f"go movetime {self.movetime}")
         best, own_cp = None, None
-        psych, branches = [], []
+        psych, branches, pick_src = [], [], None
         while True:
             line = self.proc.stdout.readline()
             if not line:
@@ -167,9 +168,18 @@ class SeeWitness:
                 try:
                     body = s.split(" score ", 1)[1]
                     score = int(body.split(" ", 1)[0])
+                    src = None
+                    m = re.search(r" src (\S+)", body.split(" : ", 1)[0])
+                    if m:
+                        src = m.group(1)
                     seq = body.split(" : ", 1)[1].split() if " : " in body else []
-                    branches.append((score, seq))
+                    branches.append((score, seq, src))
                 except (ValueError, IndexError):
+                    pass
+            elif s.startswith("dbg pick "):
+                try:
+                    pick_src = s.split(" src ", 1)[1].strip()
+                except IndexError:
                     pass
             elif " score cp " in s:
                 try:
@@ -180,14 +190,15 @@ class SeeWitness:
                 parts = s.split()
                 best = parts[1] if len(parts) > 1 else None
                 break
-        branch, branch_score = None, None
-        for score, seq in branches:
+        branch, branch_score, branch_src = None, None, None
+        for score, seq, src in branches:
             if seq and seq[0] == best:
-                branch, branch_score = seq, score
+                branch, branch_score, branch_src = seq, score, src
                 break
         return {
             "move": best, "own_cp": own_cp, "psych": psych,
             "branch": branch, "branch_score": branch_score,
+            "author": pick_src or branch_src,
             "n_branches": len(branches),
         }
 
@@ -380,9 +391,11 @@ def render_report(games, sf_name, args):
         for r in rows:
             see = r["see"]
             hands_mark = "— рукопожатие с SF" if r["handshake"] else ""
+            author = r["see"].get("author")
             lines.append(f"**плей {r['ply']} [{r['phase']}]** — See: "
                          f"`{r['san']}` | SF: `{r['sf_best'] or '?'}` "
-                         f"({fmt_cp(r['sf_cp'])}) {hands_mark}".rstrip())
+                         f"({fmt_cp(r['sf_cp'])}) {hands_mark}"
+                         + (f" — автор: {author}" if author else "").rstrip())
             if see["own_cp"] is not None:
                 lines.append(f"- See о позиции: {see['own_cp']}cp "
                              f"(своя шкала), веток в конвейере: "
@@ -439,6 +452,18 @@ def render_report(games, sf_name, args):
             lines.append(f"- **{gid}, плей {r['ply']}**: `{r['san']}` выглядело "
                          f"на {r['loss']}cp хуже, но через {k} плей SF видит "
                          f"{fmt_cp(cp)}")
+        lines.append("")
+    authors = {}
+    for _, r in all_rows:
+        a = r["see"].get("author") or "неизвестно"
+        authors[a] = authors.get(a, 0) + 1
+    if authors:
+        total = sum(authors.values())
+        lines.append("## Авторство ходов (кто положил первый ход выбранной ветки)")
+        lines.append("")
+        for a, n in sorted(authors.items(), key=lambda kv: -kv[1]):
+            pct = round(100 * n / total)
+            lines.append(f"- {a}: {n} ходов ({pct}%)")
         lines.append("")
     by_phase = {}
     for _, r in all_rows:

@@ -108,6 +108,7 @@ struct Line {
     int score = 0;
     std::vector<Note> notes;
     bool disputed = false;   // Risk вернул, Стратег не согласен — суд у Eval
+    const char* src = "PvE"; // кто положил первый ход ветки (авторство)
 };
 
 struct RootResult {
@@ -264,8 +265,8 @@ void pvp_extend(Board& board, std::vector<Line>& lines, const std::vector<Note>&
                 const Directive& dir,
                 long long deadline_ms, const std::function<long long()>& elapsed_ms);
 // Частичная перегенерация (по меткам), зовут Strategy/Risk/Eval.
-bool pve_rework_dev(Board& board, Line& line, const std::vector<Note>& anti);
-bool pvp_rework_attack(Board& board, Line& line, const std::vector<Note>& anti);
+bool pve_rework_dev(Board& board, Line& line, const std::vector<Note>& anti, const char* tag);
+bool pvp_rework_attack(Board& board, Line& line, const std::vector<Note>& anti, const char* tag);
 // Достроить короткую ветку до PvE-длины (для воскресших планов кеша).
 void pve_complete(Board& board, Line& line, const std::vector<Note>& anti,
                   const Directive& dir);

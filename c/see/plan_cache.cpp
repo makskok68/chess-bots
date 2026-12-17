@@ -95,6 +95,7 @@ std::vector<Line> plan_cache_probe(Board& board) {
         // Расклейка: берём применимый префикс остатка — легальность проверяем
         // на копии (makeMove ассертит на нелегальном ходе, поэтому врукую).
         Line l;
+        l.src      = "кеш";
         l.score    = p.score;
         l.notes    = p.notes;
         l.disputed = false;

@@ -116,7 +116,8 @@ RootResult go(Board& board, std::mt19937& rng, long long movetime_ms, int max_de
     if (!lines.empty()) {
         if (std::getenv("SEE_DBG")) {
             for (std::size_t i = 0; i < lines.size() && i < 8; ++i) {
-                std::cout << "dbg line " << i << " score " << lines[i].score << " :";
+                std::cout << "dbg line " << i << " score " << lines[i].score
+                          << " src " << lines[i].src << " :";
                 for (const Move& m : lines[i].seq) std::cout << " " << uci::moveToUci(m);
                 std::cout << "\n";
             }
@@ -139,6 +140,9 @@ RootResult go(Board& board, std::mt19937& rng, long long movetime_ms, int max_de
         const Line* chosen = top[dist(rng)];
         std::cout << "info depth " << dir.pve + dir.pvp << " score cp "
                   << chosen->score << " time " << elapsed_ms() << "\n";
+        if (std::getenv("SEE_DBG"))
+            std::cout << "dbg pick " << uci::moveToUci(chosen->seq[0])
+                      << " src " << chosen->src << "\n";
         return {uci::moveToUci(chosen->seq[0]), chosen->score};
     }
 
@@ -152,6 +156,8 @@ RootResult go(Board& board, std::mt19937& rng, long long movetime_ms, int max_de
         result = r;
         const long long elapsed = elapsed_ms();
         const int score = r.best_score;
+        if (std::getenv("SEE_DBG"))
+            std::cout << "dbg pick " << r.uci << " src поиск\n";
         if (score > MATE_SCORE / 2) {
             std::cout << "info depth " << d << " score mate 1 time " << elapsed << "\n";
         } else {

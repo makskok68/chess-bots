@@ -150,7 +150,7 @@ bool pve_build(Board& board, std::vector<Line>& lines, const std::vector<Note>& 
 // Переделка развития (зовут Strategy/Risk/Eval): первый ход развития меняется
 // на следующий по силе, ветка достраивается заново; атаковая часть, если была,
 // восстанавливается через PvP.
-bool pve_rework_dev(Board& board, Line& line, const std::vector<Note>& anti) {
+bool pve_rework_dev(Board& board, Line& line, const std::vector<Note>& anti, const char* tag) {
     Color us = board.sideToMove();
     int at = -1;
     for (int i = 0; i < static_cast<int>(line.tags.size()); ++i)
@@ -188,8 +188,9 @@ bool pve_rework_dev(Board& board, Line& line, const std::vector<Note>& anti) {
     bool has_atk = false;
     for (int t : line.tags)
         if (t == SEG_ATTACK) { has_atk = true; break; }
+    if (at == 0) line.src = tag;  // первый ход ветки переписан
     if (has_atk) {
-        pvp_rework_attack(board, line, anti2);  // восстановить битву после нового развития
+        pvp_rework_attack(board, line, anti2, tag);  // восстановить битву после нового развития
     } else {
         line.score = line_final_eval(board, line, us);
     }

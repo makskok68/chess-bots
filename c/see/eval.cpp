@@ -54,13 +54,13 @@ bool eval_judge(Board& board, Line& line, std::mt19937& rng,
     line.disputed = false;
 
     // Частичная перегенерация: атаку переделать, развитие оставить.
-    if (pvp_rework_attack(board, line, anti)) {
+    if (pvp_rework_attack(board, line, anti, "Eval")) {
         judge(v);
         line.score = v;
         if (v >= EVAL_MIN) return true;
     }
     // Или наоборот: развитие переделать, битву достроить заново.
-    if (pve_rework_dev(board, line, anti)) {
+    if (pve_rework_dev(board, line, anti, "Eval")) {
         judge(v);
         line.score = v;
         if (v >= EVAL_MIN) return true;

@@ -134,8 +134,8 @@ void risk_review(Board& board, std::vector<Line>& lines, std::mt19937& rng,
         const int domain = (worst_ply / 2 < static_cast<int>(line.tags.size()))
                                ? line.tags[worst_ply / 2] : SEG_ATTACK;
         const bool fixed = (domain == SEG_ATTACK)
-                               ? pvp_rework_attack(board, line, line.notes)
-                               : pve_rework_dev(board, line, line.notes);
+                               ? pvp_rework_attack(board, line, line.notes, "Risk")
+                               : pve_rework_dev(board, line, line.notes, "Risk");
         if (fixed) {
             bool mate2 = false;
             const int risk2 = scan_risk(board, line, us, mate2);

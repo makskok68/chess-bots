@@ -126,7 +126,7 @@ void pvp_extend(Board& board, std::vector<Line>& lines, const std::vector<Note>&
 // Переделка только PvP-части (зовут PvE/Strategy/Risk/Eval): линия
 // укорачивается до первой атаки, битва достраивается заново с учётом
 // анти-пометок и накопленных заметок ветки.
-bool pvp_rework_attack(Board& board, Line& line, const std::vector<Note>& anti) {
+bool pvp_rework_attack(Board& board, Line& line, const std::vector<Note>& anti, const char* tag) {
     Color us = board.sideToMove();
     int at = -1;
     for (int i = 0; i < static_cast<int>(line.tags.size()); ++i)
@@ -154,6 +154,7 @@ bool pvp_rework_attack(Board& board, Line& line, const std::vector<Note>& anti) 
         line.score = line_final_eval(board, line, us);
         return false;
     }
+    if (keep == 0) line.src = tag;  // первый ход переписан целиком
     return ok;
 }
 

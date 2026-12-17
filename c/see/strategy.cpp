@@ -85,8 +85,8 @@ void strategy_review(Board& board, std::vector<Line>& lines,
             n.bad    = by_atk ? worst_atk : worst_dev;
             n.text   = "слабое место ветки";
             line.notes.push_back(n);
-            const bool fixed = by_atk ? pvp_rework_attack(board, line, line.notes)
-                                      : pve_rework_dev(board, line, line.notes);
+            const bool fixed = by_atk ? pvp_rework_attack(board, line, line.notes, "Strat")
+                                      : pve_rework_dev(board, line, line.notes, "Strat");
             if (fixed) score = line_final_eval(board, line, us) - weak / 4;
         }
         line.score = score;
