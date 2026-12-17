@@ -122,7 +122,9 @@ bool pve_build(Board& board, std::vector<Line>& lines, const std::vector<Note>& 
         if (board.inCheck()) {
             Movelist eml;
             movegen::legalmoves(eml, board);
-            if (eml.empty()) final = MATE_SCORE;
+            // ветка чётной длины кончается ответом противника: заматованы МЫ —
+            // это дно, заматован он — вершина. Знак решает, кто в клетке.
+            if (eml.empty()) final = (board.sideToMove() == us) ? -MATE_SCORE : MATE_SCORE;
         }
         for (int j = n - 1; j >= 0; --j) board.unmakeMove(line.seq[j]);
         line.score = final - c.risk / RISK_PENALTY - audit_penalty(v) / 2;

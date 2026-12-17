@@ -103,7 +103,9 @@ struct RootResult {
 };
 
 // ---- поиск (search.cpp) ----
+constexpr int QSEARCH_MAX = 6;  // глубина досчёта взятий на листьях (quiescence)
 int alpha_beta(Board& board, Color perspective, int depth, int alpha, int beta);
+int qsearch(Board& board, Color perspective, int alpha, int beta, int qdepth);
 int move_strength(Board& board, Move m, Color perspective, int depth);
 RootResult pick_one(Board& board, std::mt19937& rng, int depth);
 int strategy_bonus(Board& board, Move m, int check_w);

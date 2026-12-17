@@ -75,7 +75,8 @@ bool extend_attack_full(Board& board, Line& line, Color us, const std::vector<No
     if (board.inCheck()) {
         Movelist eml;
         movegen::legalmoves(eml, board);
-        if (eml.empty()) final = MATE_SCORE;
+        // заматованы мы — дно; заматован противник — вершина
+        if (eml.empty()) final = (board.sideToMove() == us) ? -MATE_SCORE : MATE_SCORE;
     }
     line.score = (final * PVP_EVAL_W) / 100 + bonus;
     return true;

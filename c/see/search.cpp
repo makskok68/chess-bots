@@ -82,6 +82,80 @@ void clear_caches() {
     g_tt.clear();
 }
 
+// Статическая оценка листа: материал плюс стоящий на доске риск того,
+// чья очередь не ходит. Кеш по хэшу с солью perspective (оценка зависит
+// от того, чьи глаза).
+int leaf_eval(Board& board, Color perspective) {
+    const std::uint64_t key = board.hash() ^
+        (perspective == Color::WHITE ? 0x0ull : 0xA5A5A5A5A5A5A5A5ull);
+    auto it = g_leaf.find(key);
+    if (it != g_leaf.end()) return it->second;
+    int v = eval_module(board, perspective);
+    if (board.sideToMove() != perspective)
+        v -= standing_risk(board, perspective);  // соперник съест уже следующим ходом
+    g_leaf[key] = v;
+    return v;
+}
+
+// Quiescence: на листьях досчитываем только взятия (и все уходы от шаха),
+// иначе поиск глубины 1 заканчивается на чужом взятии без нашего возврата
+// и любое развитие выглядит проигрышем материала.
+int qsearch(Board& board, Color perspective, int alpha, int beta, int qdepth) {
+    const bool chk = board.inCheck();
+    const bool maximize = (board.sideToMove() == perspective);
+    Movelist ml;
+    movegen::legalmoves(ml, board);
+    if (ml.empty())
+        return chk ? (maximize ? -MATE_SCORE : MATE_SCORE) : 0;
+
+    if (chk) {
+        if (qdepth <= -4) return leaf_eval(board, perspective);  // пол: вечный шах не бесконечен
+        // шах: stand-pat нелегален, перебираем все уходы
+        int best = maximize ? -INF : INF;
+        for (int i = 0; i < ml.size(); ++i) {
+            board.makeMove(ml[i]);
+            const int v = qsearch(board, perspective, alpha, beta, qdepth - 1);
+            board.unmakeMove(ml[i]);
+            if (maximize) {
+                if (v > best) best = v;
+                if (best > alpha) alpha = best;
+            } else {
+                if (v < best) best = v;
+                if (best < beta) beta = best;
+            }
+            if (alpha >= beta) break;
+        }
+        return best;
+    }
+
+    const int stand = leaf_eval(board, perspective);
+    if (qdepth <= 0) return stand;
+
+    // только взятия, старшие сначала
+    std::vector<std::pair<int, Move>> caps;
+    for (int i = 0; i < ml.size(); ++i)
+        if (board.isCapture(ml[i])) caps.emplace_back(mvv_lva(board, ml[i]), ml[i]);
+    if (caps.empty()) return stand;
+    std::stable_sort(caps.begin(), caps.end(),
+                     [](const auto& a, const auto& b) { return a.first > b.first; });
+
+    int best = stand;
+    for (const auto& [score, m] : caps) {
+        board.makeMove(m);
+        const int v = qsearch(board, perspective, alpha, beta, qdepth - 1);
+        board.unmakeMove(m);
+        if (maximize) {
+            if (v > best) best = v;
+            if (best > alpha) alpha = best;
+        } else {
+            if (v < best) best = v;
+            if (best < beta) beta = best;
+        }
+        if (alpha >= beta) break;
+    }
+    return best;
+}
+
 int alpha_beta(Board& board, Color perspective, int depth, int alpha, int beta) {
     bool chk = board.inCheck();
     Movelist ml;
@@ -89,16 +163,8 @@ int alpha_beta(Board& board, Color perspective, int depth, int alpha, int beta) 
     if (ml.empty())
         return chk ? ((board.sideToMove() == perspective) ? -MATE_SCORE : MATE_SCORE) : 0;
 
-    if (depth == 0) {
-        std::uint64_t h = board.hash();
-        auto it = g_leaf.find(h);
-        if (it != g_leaf.end()) return it->second;
-        int v = eval_module(board, perspective);
-        if (board.sideToMove() != perspective)
-            v -= standing_risk(board, perspective);  // соперник съест уже следующим ходом
-        g_leaf[h] = v;
-        return v;
-    }
+    if (depth == 0)
+        return qsearch(board, perspective, alpha, beta, QSEARCH_MAX);
 
     if (board.isInsufficientMaterial()) return 0;
 
