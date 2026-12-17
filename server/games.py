@@ -247,6 +247,10 @@ def apply_move(g, move):
     b.push(move)
     g["last_move_at"] = time.time()
 
+    who = mover_spec.get("bot") if mover_spec.get("type") == "bot" else "человек"
+    print(f"[game {g['id']}] {(len(g['history_san']) + 1) // 2}. "
+          f"{'...' if b.turn else ''}{san} ({who})", flush=True)
+
     if g.get("commentator_key"):
         g["move_seq"] = g.get("move_seq", 0) + 1
         ctx = _build_context(g, mover_side, mover_spec)
@@ -269,7 +273,11 @@ def bot_move(g):
     if side["type"] != "bot":
         return
 
+    t0 = time.perf_counter()
     move = try_bot_move(side["bot"], g["board"])
+    bot_ms = (time.perf_counter() - t0) * 1000
+    print(f"[game {g['id']}] бот {side['bot']} думал {bot_ms / 1000:.1f}с",
+          flush=True)
 
     if move is None:
         level = side["level"]

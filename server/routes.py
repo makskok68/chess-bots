@@ -101,6 +101,32 @@ def register_routes(app):
 
     @app.get("/api/game/<gid>/comment")
     def api_game_comments(gid):
+        g = _restore_game(gid)
+        if not g:
+            return jsonify({"error": "no such game"}), 404
+        return jsonify({
+            "comment": g.get("last_comment"),
+            "comments": g.get("comments") or [],
+        })
+
+    @app.post("/api/game/<gid>/comment")
+    def api_game_comments_after(gid):
+        g = _restore_game(gid)
+        if not g:
+            return jsonify({"error": "no such game"}), 404
+        data = request.get_json(force=True, silent=True) or {}
+        try:
+            after = int(data.get("after", 0))
+        except (TypeError, ValueError):
+            after = 0
+        comments = g.get("comments") or []
+        return jsonify({
+            "comment": g.get("last_comment"),
+            "comments": [c for c in comments if c.get("ply", 0) > after],
+            "total": len(comments),
+        })
+
+    def _restore_game(gid):
         g = _games.get(gid)
         if not g:
             record = _load_game_record(gid)
@@ -108,12 +134,7 @@ def register_routes(app):
                 g = _game_from_record(record)
                 if g:
                     _games[gid] = g
-        if not g:
-            return jsonify({"error": "no such game"}), 404
-        return jsonify({
-            "comment": g.get("last_comment"),
-            "comments": g.get("comments") or [],
-        })
+        return g
 
 
     @app.get("/api/game/<gid>")

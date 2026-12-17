@@ -321,14 +321,51 @@ function commentByPly() {
   return map;
 }
 
-async function refreshComments() {
+let commentsCursor = 0;
+let lastCommentOk = 0;
+const COMMENT_RESYNC_MS = 30000;
+
+async function fetchComments(full) {
+  const ctrl = ('AbortController' in window) ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), COMMENT_RESYNC_MS) : null;
   try {
-    const res = await fetch(`/api/game/${gameId}/comment`);
-    if (!res.ok) return;
+    const res = await fetch(`/api/game/${gameId}/comment`, full ? {
+      signal: ctrl ? ctrl.signal : undefined,
+    } : {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ after: commentsCursor }),
+      signal: ctrl ? ctrl.signal : undefined,
+    });
+    if (!res.ok) throw new Error('bad status');
     const d = await res.json();
-    comments = d.comments || [];
+    const fresh = d.comments || [];
+    if (full) {
+      comments = fresh.slice();
+      commentsCursor = comments.length ? comments[comments.length - 1].ply : 0;
+    } else {
+      for (const c of fresh) {
+        if (c.ply > commentsCursor) {
+          comments.push(c);
+          commentsCursor = c.ply;
+        }
+      }
+      if ((d.total || 0) < comments.length) return fetchComments(true);
+    }
+    lastCommentOk = Date.now();
     updateCommentUI();
-  } catch (e) { /* сеть моргнула — придёт со следующим тиком */ }
+  } catch (e) {
+    if (!full) {
+      try { await fetchComments(true); } catch (e2) { /* следующий ход повторит */ }
+    }
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+function refreshComments() {
+  const needFull = !lastCommentOk || (Date.now() - lastCommentOk > COMMENT_RESYNC_MS);
+  fetchComments(needFull);
 }
 
 function updateCommentUI() {
