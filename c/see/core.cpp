@@ -98,6 +98,73 @@ Bitboard get_attackers(const Board& board, Color color, Square sq) {
     return att;
 }
 
+// King risk: король — не «висящая фигура», его нельзя просто съесть,
+// и standing_risk его не видит. Его опасность другая: чужие атаки по зоне
+// короля, дырявый пешечный щит, открытые линии к нему. Это не eval — это
+// система рисков: платят за неё ходы и ветки, материал не трогается.
+int king_risk(const Board& board, Color us) {
+    const Color them = opposite(us);
+    const Square ksq = board.kingSq(us);
+    const int kf  = static_cast<int>(ksq.file());
+    const int kr  = static_cast<int>(ksq.rank());
+    const int fwd = (us == Color::WHITE) ? 1 : -1;
+    const int home = (us == Color::WHITE) ? 0 : 7;
+    int risk = 0;
+
+    // Пешечный щит: три поля перед королём, пока он на своей задней
+    // паре горизонталей (засел); дырка в щите — +60 (цена пешечного
+    // размена на фланге короля). Без пешек щита нет — не считаем.
+    if (board.pieces(PieceType::PAWN, us) &&
+        (kr == home || kr == home + fwd)) {
+        for (int df = -1; df <= 1; ++df) {
+            const int f = kf + df, r = kr + fwd;
+            if (f < 0 || f > 7) continue;
+            const Piece p = board.at(Square(r * 8 + f));
+            if (p.type() != PieceType::PAWN || p.color() != us) risk += 60;
+        }
+    }
+
+    // Чужие в зоне короля: атаки на поле короля и соседей, взвешенные по
+    // силе гостя; наши хиты по тем же полям вычитаются (по 40 за хит).
+    int att_w = 0, def_hits = 0;
+    for (int df = -1; df <= 1; ++df)
+        for (int dr = -1; dr <= 1; ++dr) {
+            const int f = kf + df, r = kr + dr;
+            if (f < 0 || f > 7 || r < 0 || r > 7) continue;
+            const Square sq(r * 8 + f);
+            Bitboard att = get_attackers(board, them, sq);
+            while (att) {
+                const PieceType t = board.at(Square(att.pop())).type();
+                if (t == PieceType::PAWN)          att_w += 30;
+                else if (t == PieceType::KNIGHT)   att_w += 70;
+                else if (t == PieceType::BISHOP)   att_w += 70;
+                else if (t == PieceType::ROOK)     att_w += 100;
+                else if (t == PieceType::QUEEN)    att_w += 140;
+                // король гостя зоной не считается
+            }
+            def_hits += static_cast<int>(get_attackers(board, us, sq).count());
+        }
+    if (att_w > def_hits * 40) risk += att_w - def_hits * 40;
+
+    // Открытые/полуоткрытые линии к королю: тяжёлая фигура гостя на файле
+    // без наших пешек (полуоткрытый — дешевле: наша пешка там всё же была).
+    for (int df = -1; df <= 1; ++df) {
+        const int f = kf + df;
+        if (f < 0 || f > 7) continue;
+        bool our_pawn = false, their_pawn = false, their_heavy = false;
+        for (int r = 0; r < 8; ++r) {
+            const Piece p = board.at(Square(r * 8 + f));
+            if (p.type() == PieceType::PAWN) {
+                if (p.color() == us) our_pawn = true; else their_pawn = true;
+            } else if (p.color() == them &&
+                       (p.type() == PieceType::ROOK || p.type() == PieceType::QUEEN))
+                their_heavy = true;
+        }
+        if (!our_pawn && their_heavy) risk += their_pawn ? 50 : 90;
+    }
+    return risk;
+}
+
 // Сколько взятий/шахов есть у стороны, которой сейчас ходить (хаос позиции)
 int unpredictability_raw(Board& board) {
     Movelist ml;

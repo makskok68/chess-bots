@@ -65,7 +65,7 @@ int scan_risk(Board& board, Line& line, Color us, bool& mate_threat) {
         line_replay(board, line, i + 1);
         if (i % 2 == 1) {
             if (i + 1 < n) {
-                const int r = standing_risk(board, us);
+                const int r = standing_risk(board, us) + king_risk(board, us);
                 line.ply_risk[i - 1] = r;
                 total += r;
             }
@@ -79,7 +79,7 @@ int scan_risk(Board& board, Line& line, Color us, bool& mate_threat) {
     }
     if (!mate_threat) {
         line_replay(board, line, n);
-        total += standing_risk(board, us);
+        total += standing_risk(board, us) + king_risk(board, us);
         for (int j = n - 1; j >= 0; --j) board.unmakeMove(line.seq[j]);
     }
     if (mate_threat) total += MATE_THREAT;

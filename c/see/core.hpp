@@ -67,6 +67,7 @@ constexpr int EVAL_MIN       = 0;    // Sub Eval: судья ниже — вет
 
 // Risk: точечные минусы за риск и порог «прямо очень плохо».
 constexpr int RISK_HARD      = 500;  // суммарный риск ветки — возврат стратегу
+constexpr int KING_RISK_CAP  = 500;  // король под огнём после нашего хода — кандидат мимо
 constexpr int MATE_THREAT    = 800;  // противник матует в конце ветки
 constexpr int RISK_NOTE_MIN  = 100;  // с этой цены ход получает точечную пометку
 
@@ -154,6 +155,7 @@ int line_final_eval(Board& board, const Line& line, Color us);  // eval конц
 struct Verdict { int disasters = 0; int bads = 0; int reinforcements = 0; };
 Verdict audit_position(const Board& board, Color us);
 int standing_risk(const Board& board, Color us);  // риск позиции в сотых (математика Risk)
+int king_risk(const Board& board, Color us);      // опасность короля: зона, щит, открытые линии
 int audit_penalty(const Verdict& v);
 int pvp_ask(Board& board, Color us, int depth);              // «насколько хороша позиция»
 

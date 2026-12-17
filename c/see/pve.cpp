@@ -20,7 +20,10 @@ int cand_score(Board& board, Move m, int tag, int risk, Color us, int units_befo
     int score = move_strength(board, m, us, PVE_REPLY_D) - risk / RISK_PENALTY;
     board.makeMove(m);
     // Ход рискует? Минус ему: что останется под разменом после этого хода.
-    score -= standing_risk(board, us);
+    const int sr = standing_risk(board, us);
+    score -= sr;
+    // И что станет с королём: зона, щит, открытые линии — платит риск, не eval.
+    score -= king_risk(board, us);
     if (tag == SEG_DEV) {
         std::string u = uci::moveToUci(m);
         if (u == "e1g1" || u == "e1c1" || u == "e8g8" || u == "e8c8") score += DEV_CASTLE_BONUS;
@@ -100,6 +103,12 @@ bool pve_build(Board& board, std::vector<Line>& lines, const std::vector<Note>& 
         if (is_forbidden(anti, tag, m)) continue;
         const int r = score_risk(board, m);
         if (r > RISK_CAP) continue;
+        // Вторичный фильтр: кандидат, после которого наш король под огнём,
+        // не кандидат вовсе — какой бы выгодный размен он ни сулил.
+        board.makeMove(m);
+        const int kr = king_risk(board, us);
+        board.unmakeMove(m);
+        if (kr > KING_RISK_CAP) continue;
         cands.push_back({m, tag, r, cand_score(board, m, tag, r, us, units_before)});
     }
     if (static_cast<int>(cands.size()) < DEV_MIN_BRANCH) return false;
