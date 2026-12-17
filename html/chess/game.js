@@ -303,7 +303,7 @@ function tagText(t) { return t.glyph ? t.san + t.glyph : t.san; }
 function hideGradeBubble() {
   clearTimeout(gradeBubbleTimer);
   if (gradeBubble) {
-    gradeBubble.classList.remove('is-open', 'is-above', 'is-anchor-left', 'is-anchor-right');
+    gradeBubble.classList.remove('is-open', 'is-above');
     gradeBubble.hidden = true;
   }
 }
@@ -319,12 +319,15 @@ function showGradeBubble(tag, origin) {
   gradeBubble.dataset.tag = tag.tag;
   const head = document.createElement('div');
   head.className = 'grade-bubble__head';
+  const m = document.createElement('span');
+  m.className = 'grade-bubble__move';
+  m.textContent = tagText(tag);
   const g = document.createElement('span');
   g.className = 'grade-bubble__glyph';
   g.textContent = tag.glyph || '·';
   const t = document.createElement('span');
   t.textContent = info.label + drop;
-  head.append(g, t);
+  head.append(m, g, t);
   gradeBubble.appendChild(head);
   if (tag.sf) {
     const sf = document.createElement('div');
@@ -357,10 +360,6 @@ function showGradeBubble(tag, origin) {
   gradeBubble.style.top = y + 'px';
   const anchorX = Math.max(14, Math.min(bw - 14, r.left + r.width / 2 - x));
   gradeBubble.style.setProperty('--caret-x', anchorX + 'px');
-  gradeBubble.classList.toggle('is-anchor-left', !above
-    ? anchorX < bw / 2 : anchorX >= bw / 2);
-  gradeBubble.classList.toggle('is-anchor-right', !above
-    ? anchorX >= bw / 2 : anchorX < bw / 2);
   void gradeBubble.offsetWidth;
   gradeBubble.classList.add('is-open');
   gradeBubbleTimer = setTimeout(hideGradeBubble, 4200);
