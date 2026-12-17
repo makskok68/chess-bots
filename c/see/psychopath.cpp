@@ -304,6 +304,7 @@ Move psych_reply(Board& board, Color perspective) {
     const int sacr_no  = push(PSYCH_ADV_W,   p.sacr_opp, p.sacr_hit);
     const int pawn_no  = push(PSYCH_PAWN_W,  p.pawn_opp, p.pawn_hit);
     const int soft_w   = pull(PSYCH_ADV_W,   p.soft_opp, p.soft_hit);
+    const int quiet_w  = pull(PSYCH_QUIET_W,  p.seen,     p.quiet);
 
     Move best{};
     int bestv = INF;  // противник минимизирует оценку perspective
@@ -314,6 +315,7 @@ Move psych_reply(Board& board, Color perspective) {
         const bool is_chk = board.givesCheck(m) != CheckType::NO_CHECK;
         if (is_cap) v += cap_no - cap_w;
         if (is_chk) v += check_no - check_w;
+        if (!is_cap && !is_chk) v -= quiet_w;  // любит тишину — ждём тишину
         if (!is_cap && !get_attackers(board, perspective, m.to()).empty())
             v += adv_no - adv_w;
         if (m.typeOf() == Move::CASTLING) v += rock_no - rock_w;

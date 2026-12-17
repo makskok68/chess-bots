@@ -26,6 +26,9 @@ bool extend_wave(Board& board, Line& line, Color us, const std::vector<Note>& an
     if (atk != Move{}) tries.push_back(atk);
     const Move quiet = best_reply(board, us);
     if (quiet != Move{} && quiet != atk) tries.push_back(quiet);
+    const Move threat = best_quiet_threat(board, us);
+    if (threat != Move{} && threat != atk && threat != quiet)
+        tries.push_back(threat);  // тихая угроза: доска молчит — сеть вяжется
 
     for (const Move m : tries) {
         if (is_forbidden(anti, SEG_ATTACK, m)) continue;

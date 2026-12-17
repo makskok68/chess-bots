@@ -323,6 +323,46 @@ Move best_attack(Board& board, Color us) {
     return best;
 }
 
+// Сумма цен чужих фигур под нашим боем (король не считается: его место
+// знать и так все умеют).
+static int attacked_value(const Board& board, Color us) {
+    const Color them = opposite(us);
+    int total = 0;
+    for (int r = 0; r < 8; ++r)
+        for (int f = 0; f < 8; ++f) {
+            const Square sq = Square(r * 8 + f);
+            const Piece p = board.at(sq);
+            if (p == Piece::NONE || p.color() != them ||
+                p.type() == PieceType::KING)
+                continue;
+            if (!get_attackers(board, us, sq).empty())
+                total += piece_value(p.type());
+        }
+    return total;
+}
+
+// Тихая угроза: ход-не-взятие и не-шах, после которого наше давление на
+// чужой двор растёт сильнее всего. Это ходы вида Qf2-g3: доска молчит,
+// сеть уже вяжется. Без прироста давления тихой угрозы нет.
+Move best_quiet_threat(Board& board, Color us) {
+    if (board.sideToMove() != us) return Move{};
+    Movelist ml;
+    movegen::legalmoves(ml, board);
+    const int base = attacked_value(board, us);
+    Move best{};
+    int bestv = 0;
+    for (int i = 0; i < ml.size(); ++i) {
+        const Move m = ml[i];
+        if (board.isCapture(m) || board.givesCheck(m) != CheckType::NO_CHECK)
+            continue;
+        board.makeMove(m);
+        const int v = attacked_value(board, us) - base;
+        board.unmakeMove(m);
+        if (v > bestv) { bestv = v; best = m; }
+    }
+    return best;
+}
+
 bool is_forbidden(const std::vector<Note>& anti, int domain, Move m) {
     for (const Note& n : anti)
         if (n.domain == domain && n.bad == m) return true;

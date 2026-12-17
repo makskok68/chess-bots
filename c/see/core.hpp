@@ -180,6 +180,8 @@ bool is_developing(Board& board, Move m, Color us);
 // ---- сервисы ядра для конвейера ----
 Move best_reply(Board& board, Color perspective);   // лучший ход стороны хода против perspective
 Move best_attack(Board& board, Color us);           // лучший взятие/шах
+Move best_quiet_threat(Board& board, Color us);     // тихая угроза: не взятие/шах,
+                                                    // но давление на чужой двор растёт
 bool is_forbidden(const std::vector<Note>& anti, int domain, Move m);
 void green_push(Line& line, Move m, int domain);  // отметить зелёный момент
 void line_replay(Board& board, const Line& line, int plies);    // применить первые plies ходов
@@ -195,6 +197,7 @@ constexpr int PSYCH_CHECK_W   = 150;  // максимум тяги к шахам
 constexpr int PSYCH_ADV_W     = 100;  // максимум храбрости (лезет под бой)
 constexpr int PSYCH_PAWN_W    = 100;  // максимум опеки над пешками
 constexpr int PSYCH_ROCK_W    = 100;  // максимум привязанности к рокировке
+constexpr int PSYCH_QUIET_W   = 120;  // максимум тяги к тихим ходам
 
 // ---- Psychopath (psychopath.cpp) ----
 // Наблюдатель абонента: до PSYCH_MAX_PLIES ply его ходы сравниваются с
@@ -236,6 +239,7 @@ struct PsychProfile {
     int fear_opp = 0;    // страх: у него висело / снизил угрозу своим ходом
     int fear_res = 0;
     int accuracy_pct() const { return seen ? hits * 100 / seen : 0; }
+    int quiet_pct()   const { return seen ? quiet * 100 / seen : 0; }
     int noise_pct()   const { return 100 - accuracy_pct(); }
     static bool rule_yes(int opp, int hit) {
         return opp >= PSYCH_MIN_OPP && hit * 100 / opp >= PSYCH_READY_PCT;
@@ -249,7 +253,8 @@ struct PsychProfile {
                 rule_yes(adv_opp, adv_hit) || rule_no(cap_opp, cap_hit) ||
                 rule_no(chk_opp, chk_hit)  || rule_no(adv_opp, adv_hit) ||
                 rule_yes(pawn_opp, pawn_hit) || rule_no(sacr_opp, sacr_hit) ||
-                (rock_opp > 0 && rock_hit > 0));  // рокировка — одна попытка
+                (rock_opp > 0 && rock_hit > 0) ||  // рокировка — одна попытка
+                (seen >= PSYCH_MIN_PLIES && quiet_pct() >= PSYCH_READY_PCT));
     }
 };
 
