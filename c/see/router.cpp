@@ -51,7 +51,11 @@ RootResult go(Board& board, std::mt19937& rng, long long movetime_ms, int max_de
                   << " шахует " << p.chk_hit << "/" << p.chk_opp
                   << " лезет " << p.adv_hit << "/" << p.adv_opp
                   << " жадина " << p.soft_hit << "/" << p.soft_opp
-                  << " страх " << p.fear_res << "/" << p.fear_opp
+                  << " жертва " << p.sacr_hit << "/" << p.sacr_opp
+                  << " страх " << p.fear_res << "/" << p.fear_opp << "\n";
+        std::cout << "info string psych: пешки под защитой "
+                  << p.pawn_hit << "/" << p.pawn_opp
+                  << " рокируется " << p.rock_hit << "/" << p.rock_opp
                   << " | набл. " << psych_ms << "мс"
                   << (p.ready() ? " — модель готова" : " — наблюдаю") << "\n";
     }

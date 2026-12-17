@@ -172,6 +172,8 @@ constexpr int PSYCH_ANTI_PCT  = 30;   // приговор: категорию и
 constexpr int PSYCH_CAP_W     = 250;  // максимум тяги к взятиям
 constexpr int PSYCH_CHECK_W   = 150;  // максимум тяги к шахам
 constexpr int PSYCH_ADV_W     = 100;  // максимум храбрости (лезет под бой)
+constexpr int PSYCH_PAWN_W    = 100;  // максимум опеки над пешками
+constexpr int PSYCH_ROCK_W    = 100;  // максимум привязанности к рокировке
 
 // ---- Psychopath (psychopath.cpp) ----
 // Наблюдатель абонента: до PSYCH_MAX_PLIES ply его ходы сравниваются с
@@ -180,8 +182,10 @@ constexpr int PSYCH_ADV_W     = 100;  // максимум храбрости (л
 // Шум (остальное) и «приколы» — правила поведения. Положительный прикол:
 // категория выбирается в >= PSYCH_READY_PCT случаев («берёт то, что
 // бьётся», «шахует при возможности», «лезет под бой», «берёт проигрышные
-// взятия»). Анти-прикол: категория избегается (<= PSYCH_ANTI_PCT случаев)
-// — «никогда не шахует», «не забирает висяки» — тоже модель. Отдельно
+// взятия», «опека: пешечный ход не бросает пешку», «рокирует, пока
+// легально»). Анти-прикол: категория избегается (<= PSYCH_ANTI_PCT случаев)
+// — «никогда не шахует», «не забирает висяки», «не жертвует» — тоже модель.
+// Отдельно
 // страх: когда у абонента что-то висит (standing_risk), снижает ли он
 // угрозу своим ходом — «на какие ходы он побоится ответить». Приговор:
 // любой подтверждённый прикол или анти-прикол при выборке >= PSYCH_MIN_OPP
@@ -202,6 +206,12 @@ struct PsychProfile {
     int adv_hit = 0;
     int soft_opp = 0;    // прикол «жадина»: было проигрывающее взятие / взял
     int soft_hit = 0;
+    int pawn_opp = 0;    // прикол «опека»: пешечный ход / пешка осталась под защитой
+    int pawn_hit = 0;
+    int rock_opp = 0;    // прикол «рокировка»: рокировка была легальна / рокируюсь
+    int rock_hit = 0;
+    int sacr_opp = 0;    // прикол «жертва»: жертва была возможна / пожертвовал
+    int sacr_hit = 0;
     int fear_opp = 0;    // страх: у него висело / снизил угрозу своим ходом
     int fear_res = 0;
     int accuracy_pct() const { return seen ? hits * 100 / seen : 0; }
@@ -216,7 +226,9 @@ struct PsychProfile {
         return seen >= PSYCH_MIN_PLIES &&
                (rule_yes(cap_opp, cap_hit) || rule_yes(chk_opp, chk_hit) ||
                 rule_yes(adv_opp, adv_hit) || rule_no(cap_opp, cap_hit) ||
-                rule_no(chk_opp, chk_hit)  || rule_no(adv_opp, adv_hit));
+                rule_no(chk_opp, chk_hit)  || rule_no(adv_opp, adv_hit) ||
+                rule_yes(pawn_opp, pawn_hit) || rule_no(sacr_opp, sacr_hit) ||
+                (rock_opp > 0 && rock_hit > 0));  // рокировка — одна попытка
     }
 };
 
