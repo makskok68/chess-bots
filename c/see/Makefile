@@ -5,7 +5,7 @@ CXXFLAGS ?= -std=c++17 -O3 -march=native -flto -Wall -Wextra -Wpedantic
 LDFLAGS  ?= -flto
 
 TARGET   := see
-SRC      := main.cpp router.cpp core.cpp search.cpp plan_cache.cpp pve.cpp pvp.cpp audit.cpp strategy.cpp risk.cpp eval.cpp
+SRC      := main.cpp router.cpp core.cpp search.cpp plan_cache.cpp pve.cpp pvp.cpp audit.cpp strategy.cpp risk.cpp eval.cpp psychopath.cpp
 OBJ      := $(SRC:.cpp=.o)
 DEP      := $(OBJ:.o=.d)
 

@@ -11,6 +11,7 @@
 //   strategy.cpp   — Strategy: приёмка готовой ветки + Саб Strategy;
 //   risk.cpp       — Risk: висяки и маты вдоль ветки + Саб Risk;
 //   eval.cpp       — Eval + Sub Eval: суд спора, частичная перегенерация;
+//   psychopath.cpp — Psychopath: наблюдатель абонента + модель его ответов;
 //   router.cpp     — роутер go(): порядок станций и бюджет 5 секунд.
 //
 // Протокол: полный UCI. Сервер (app.py) сам детектит UCI-handshake
@@ -30,6 +31,10 @@ int main() {
 
     std::mt19937 rng(std::random_device{}());
     Board board;  // стартовая позиция
+
+    // История партии для Psychopath: база + ходы из последнего `position`.
+    std::string hist_base = chess::constants::STARTPOS;
+    std::vector<std::string> hist_moves;
 
     std::string line;
     while (std::getline(std::cin, line)) {
@@ -66,6 +71,8 @@ int main() {
         } else if (cmd == "position") {
             size_t i = 1;
             try {
+                hist_base = chess::constants::STARTPOS;
+                hist_moves.clear();
                 if (i < tok.size() && tok[i] == "startpos") {
                     board.setFen(chess::constants::STARTPOS);
                     ++i;
@@ -77,12 +84,14 @@ int main() {
                         ++i;
                     }
                     board.setFen(fen);
+                    hist_base = fen;
                 }
                 if (i < tok.size() && tok[i] == "moves") {
                     ++i;
                     for (; i < tok.size(); ++i) {
                         Move m = uci::uciToMove(board, tok[i]);
                         board.makeMove(m);
+                        hist_moves.push_back(tok[i]);
                     }
                 }
             } catch (const std::exception& ex) {
@@ -95,7 +104,7 @@ int main() {
                 if (tok[i] == "movetime") movetime_ms = std::atoll(tok[i + 1].c_str());
                 if (tok[i] == "depth")    max_depth = std::atoi(tok[i + 1].c_str());
             }
-            RootResult r = go(board, rng, movetime_ms, max_depth);
+            RootResult r = go(board, rng, movetime_ms, max_depth, hist_base, hist_moves);
             if (r.uci.empty()) {
                 std::cout << "bestmove (none)\n" << std::flush;
             } else {

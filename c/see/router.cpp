@@ -22,7 +22,8 @@
 
 namespace se {
 
-RootResult go(Board& board, std::mt19937& rng, long long movetime_ms, int max_depth) {
+RootResult go(Board& board, std::mt19937& rng, long long movetime_ms, int max_depth,
+              const std::string& base_fen, const std::vector<std::string>& history) {
     clear_caches();
     auto t0 = std::chrono::steady_clock::now();
     auto elapsed_ms = [&t0] {
@@ -35,6 +36,18 @@ RootResult go(Board& board, std::mt19937& rng, long long movetime_ms, int max_de
     const long long budget =
         (movetime_ms > 0 && movetime_ms < BUDGET_MS) ? movetime_ms : BUDGET_MS;
     auto stage = [&](int pct) { return budget * pct / 100; };
+
+    // Psychopath: наблюдение абонента по истории партии (перепроигрывается
+    // каждый ход — движок не помнит ничего, кроме принесённых ходов).
+    psych_observe(base_fen, history, board.sideToMove(), stage(10), elapsed_ms);
+    if (std::getenv("SEE_DBG")) {
+        const PsychProfile& p = psych_profile();
+        std::cout << "info string psych: seen " << p.seen << " точность "
+                  << p.accuracy_pct() << "% шум " << p.noise_pct()
+                  << "% | берёт " << p.cap_hit << "/" << p.cap_opp
+                  << " шахует " << p.chk_hit << "/" << p.chk_opp
+                  << (p.ready() ? " — модель готова" : " — наблюдаю") << "\n";
+    }
 
     // Анти-знание умерших планов: «как не надо» переживает свои ходы.
     const std::vector<Note> anti = plan_cache_notes();

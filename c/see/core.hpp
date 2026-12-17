@@ -124,7 +124,8 @@ RootResult pick_one(Board& board, std::mt19937& rng, int depth);
 int strategy_bonus(Board& board, Move m, int check_w);
 
 // ---- роутер (router.cpp) ----
-RootResult go(Board& board, std::mt19937& rng, long long movetime_ms, int max_depth);
+RootResult go(Board& board, std::mt19937& rng, long long movetime_ms, int max_depth,
+              const std::string& base_fen, const std::vector<std::string>& history);
 
 // ---- кеш планов (plan_cache.cpp) ----
 // Держит 5-9 готовых веток между ходами. На новом ходу Стратег проверяет,
@@ -162,6 +163,49 @@ Move best_attack(Board& board, Color us);           // лучший взятие
 bool is_forbidden(const std::vector<Note>& anti, int domain, Move m);
 void line_replay(Board& board, const Line& line, int plies);    // применить первые plies ходов
 int line_final_eval(Board& board, const Line& line, Color us);  // eval конца линии
+
+constexpr int PSYCH_MIN_PLIES = 8;    // минимум выборки (ply абонента)
+constexpr int PSYCH_MAX_PLIES = 15;   // наблюдаем только первые ply абонента
+constexpr int PSYCH_MIN_OPP   = 3;    // минимум случаев «у него был выбор»
+constexpr int PSYCH_READY_PCT = 60;   // порог приговора
+constexpr int PSYCH_CAP_W     = 250;  // максимум тяги к взятиям
+constexpr int PSYCH_CHECK_W   = 150;  // максимум тяги к шахам
+
+// ---- Psychopath (psychopath.cpp) ----
+// Наблюдатель абонента: первые ply партии каждый его ход сравнивается с
+// ожиданием See (best_reply в той же позиции при реплее истории) и с его
+// же прошлым поведением. Копятся числа: Точность (доля ожидаемых ходов —
+// частая точность это приговор), Шум (остальное) и «приколы» — правила
+// поведения: «берёт то, что бьётся», «шахует при возможности». Прикол,
+// отражающий поведение в >= 60% случаев (при выборке >= PSYCH_MIN_OPP),
+// — приговор: модель готова, ответы противника внутри веток строятся под
+// абонента, а не под минимаксника.
+struct PsychProfile {
+    int seen = 0;        // ply абонента с наблюдением
+    int hits = 0;        // совпали с ожиданием See
+    int caps = 0;        // факты: взятия абонента
+    int checks = 0;      // факты: шахи абонента
+    int quiet = 0;       // факты: тихие ходы
+    int cap_opp = 0;     // прикол «берёт»: сколько раз взятие было доступно
+    int cap_hit = 0;     // ... сколько раз он его взял
+    int chk_opp = 0;     // прикол «шахует»: сколько раз шах был доступен
+    int chk_hit = 0;     // ... сколько раз он им шаханул
+    int accuracy_pct() const { return seen ? hits * 100 / seen : 0; }
+    int noise_pct()   const { return 100 - accuracy_pct(); }
+    static bool rule_ok(int opp, int hit) {
+        return opp >= PSYCH_MIN_OPP && hit * 100 / opp >= PSYCH_READY_PCT;
+    }
+    bool ready() const {
+        return seen >= PSYCH_MIN_PLIES &&
+               (rule_ok(cap_opp, cap_hit) || rule_ok(chk_opp, chk_hit));
+    }
+};
+
+void psych_observe(const std::string& base_fen, const std::vector<std::string>& history,
+                   Color us, long long deadline_ms,
+                   const std::function<long long()>& elapsed_ms);
+const PsychProfile& psych_profile();
+Move psych_reply(Board& board, Color perspective);  // ответ абонента по модели
 
 // ---- Саб-оценщики (audit.cpp) ----
 struct Verdict {

@@ -75,7 +75,7 @@ void fill_line(Board& board, Line& line, Color us, const std::vector<Note>& anti
         if (board.sideToMove() == us) {
             m = our_next(board, us, anti, tag);
         } else {
-            m = best_reply(board, us);
+            m = psych_reply(board, us);  // ответ под модель абонента
         }
         if (m == Move{}) break;  // партия кончилась внутри ветки (мат/пат)
         board.makeMove(m);

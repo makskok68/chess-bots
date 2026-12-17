@@ -35,7 +35,7 @@ bool extend_wave(Board& board, Line& line, Color us, const std::vector<Note>& an
             board.unmakeMove(m);
             continue;  // фигура сразу без защитников — дурь
         }
-        Move r = best_reply(board, us);
+        Move r = psych_reply(board, us);  // ответ под модель абонента
         if (r != Move{}) {
             board.makeMove(r);
             if (pvp_ask(board, us, 2) < USABLE_MIN) {
@@ -69,7 +69,7 @@ bool extend_attack_full(Board& board, Line& line, Color us, const std::vector<No
     bool reply_ply = false;
 
     if (board.sideToMove() != us) {
-        const Move r = best_reply(board, us);
+        const Move r = psych_reply(board, us);  // эстафета: ответ под модель абонента
         if (r == Move{}) return false;  // партия кончилась на конце PvE
         board.makeMove(r);
         line.seq.push_back(r);
