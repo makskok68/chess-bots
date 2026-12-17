@@ -8,7 +8,7 @@ LDFLAGS  ?= -flto
 CPPFLAGS += -I../include
 
 TARGET   := see
-SRC      := main.cpp router.cpp core.cpp search.cpp plan_cache.cpp pve.cpp pvp.cpp audit.cpp strategy.cpp risk.cpp eval.cpp psychopath.cpp
+SRC      := main.cpp router.cpp core.cpp search.cpp plan_cache.cpp pve.cpp pvp.cpp audit.cpp strategy.cpp risk.cpp eval.cpp psychopath.cpp multi.cpp
 OBJ      := $(SRC:.cpp=.o)
 DEP      := $(OBJ:.o=.d)
 

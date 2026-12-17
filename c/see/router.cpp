@@ -100,6 +100,26 @@ RootResult go(Board& board, std::mt19937& rng, long long movetime_ms, int max_de
         }
     }
 
+    // 2б) Multi: второй кризис личности — здравый взгляд со стороны.
+    // Сам строит (Alpha-Beta), сам чинит (вторичный Alpha-Beta), потом
+    // несёт ветки на общую шкалу дома — приёмка Стратега, как у кеша.
+    if (elapsed_ms() < budget) {
+        std::vector<Line> multi_lines;
+        multi_review(board, multi_lines, rng,
+                     stage(PVE_BUDGET_PCT + PVP_BUDGET_PCT + STRAT_BUDGET_PCT +
+                           RISK_BUDGET_PCT + MULTI_BUDGET_PCT),
+                     elapsed_ms);
+        if (!multi_lines.empty()) {
+            strategy_review(board, multi_lines,
+                            stage(PVE_BUDGET_PCT + PVP_BUDGET_PCT + STRAT_BUDGET_PCT +
+                                  RISK_BUDGET_PCT + MULTI_BUDGET_PCT),
+                            elapsed_ms);
+        }
+        lines.insert(lines.end(),
+                     std::make_move_iterator(multi_lines.begin()),
+                     std::make_move_iterator(multi_lines.end()));
+    }
+
     // 3) Слияние и Risk по всем готовым веткам.
     lines.insert(lines.end(), std::make_move_iterator(plans.begin()),
                  std::make_move_iterator(plans.end()));

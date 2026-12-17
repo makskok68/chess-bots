@@ -48,10 +48,11 @@ constexpr int RISK_GREEN     = 150; // риск ниже — зелёная ме
 
 // Бюджет конвейера: 5 секунд на все про все.
 constexpr long long BUDGET_MS   = 5000;
-constexpr int PVE_BUDGET_PCT    = 35;  // PvE + его саб-оценщик и доработка
-constexpr int PVP_BUDGET_PCT    = 30;  // PvP + его саб-оценщик и доработка
-constexpr int STRAT_BUDGET_PCT  = 15;  // Strategy + Саб Strategy
-constexpr int RISK_BUDGET_PCT   = 10;  // Risk + Саб Risk; остаток — спор и Eval
+constexpr int PVE_BUDGET_PCT    = 32;  // PvE + его саб-оценщик и доработка
+constexpr int PVP_BUDGET_PCT    = 27;  // PvP + его саб-оценщик и доработка
+constexpr int STRAT_BUDGET_PCT  = 13;  // Strategy + Саб Strategy
+constexpr int RISK_BUDGET_PCT   = 10;  // Risk + Саб Risk
+constexpr int MULTI_BUDGET_PCT   = 7;   // Multi + его Саб; остаток — спор и Eval
 
 // Эстафета PvE→PvP: общий бюджет ветки делит Стратег — директивой по
 // дефициту развития. PvE кладёт фундамент нечётной длины (кончается НАШИМ
@@ -83,6 +84,7 @@ constexpr int AUDIT_PAWN     = 35;   // сдвоенная или изолиро
 constexpr int AUDIT_KING     = 30;   // король всё ещё на исходной клетке (не рокировался)
 constexpr int USABLE_MIN     = -200; // PvP-саб: после лучшего ответа хуже — дурит
 constexpr int PVP_TAKEOVER   = 0;    // ниже — PvP сам не рад драться: фолбэку
+constexpr int MULTI_LINES    = 3;    // веток Multi за ход — взгляд, не паноптикум
 constexpr int DEV_ASK_FLOOR  = -80;  // Саб PvE: PvP ответил хуже — «слабо»
 constexpr int STRAT_MIN      = -100; // Саб Strategy: приёмка ниже — на доработку
 constexpr int EVAL_MIN       = 0;    // Sub Eval: судья ниже — ветка не принимается
@@ -275,6 +277,8 @@ int pvp_ask(Board& board, Color us, int depth);              // «насколь
 bool pvp_take_all(Board& board, std::vector<Line>& lines, const std::vector<Note>& anti,
                   const Directive& dir, long long deadline_ms,
                   const std::function<long long()>& elapsed_ms);  // PvE пасует — PvP забирает все ply
+bool multi_review(Board& board, std::vector<Line>& lines, std::mt19937& rng,
+                  long long deadline_ms, const std::function<long long()>& elapsed_ms);
 
 // ---- Конвейер ----
 // pve.cpp — PvE строит ветки; Саб PvE внутри: слабо — переделывает сам.
