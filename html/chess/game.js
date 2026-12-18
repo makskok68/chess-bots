@@ -193,12 +193,12 @@ function showGradeBubble(tag, origin) {
   clearTimeout(gradeBubbleTimer);
   clearTimeout(gradeCloseTimer);
   gradeBubble.classList.remove('is-closing');
-  const inner = gradeBubble.querySelector('.grade-bubble__inner');
-  if (inner) {
-    inner.classList.remove('is-jelly');
-    void inner.offsetWidth;
-    inner.classList.add('is-jelly');
-    inner.addEventListener('animationend', () => inner.classList.remove('is-jelly'), { once: true });
+  const jelly = gradeBubble.querySelector('.grade-bubble__inner');
+  if (jelly) {
+    jelly.classList.remove('is-jelly');
+    void jelly.offsetWidth;
+    jelly.classList.add('is-jelly');
+    jelly.addEventListener('animationend', () => jelly.classList.remove('is-jelly'), { once: true });
   }
   const info = TAG_INFO[tag.tag] || { label: tag.tag };
   const drop = typeof tag.drop_wp === 'number' && tag.drop_wp !== 0
