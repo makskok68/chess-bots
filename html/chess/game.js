@@ -44,10 +44,11 @@ async function fetchAnal() {
       const hist = (state && state.history) || [];
       const FULL = { bri:'brilliant', gre:'great', bes:'best', exc:'excellent',
                      inc:'inaccuracy', mis:'mistake', blo:'blunder', for:'forced' };
-      analTags = (a.history_tags || []).map((e, i) => e.san ? e : {
-        san: hist[i] || '',
+      const RESERVED = ['tag', 'sf', 'cmt'];
+      analTags = (a.history_tags || []).map((e) => e.san ? e : {
+        san: Object.keys(e).find(k => !RESERVED.includes(k)) || '',
         tag: FULL[e.tag] || e.tag,
-        glyph: e.move || '',
+        glyph: e[Object.keys(e).find(k => !RESERVED.includes(k))] || '',
         drop_wp: 0,
         sf: e.sf || '',
         fix: e.cmt,
