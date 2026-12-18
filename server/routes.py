@@ -165,6 +165,7 @@ def register_routes(app):
     def api_game_stream(gid):
         def gen():
             last = None
+            last_sent = time.time()
             while True:
                 g = _games.get(gid)
                 if not g:
@@ -180,7 +181,11 @@ def register_routes(app):
                 payload = json.dumps(state(g), ensure_ascii=False)
                 if payload != last:
                     last = payload
+                    last_sent = time.time()
                     yield f"data: {payload}\n\n"
+                elif time.time() - last_sent > 10:
+                    last_sent = time.time()
+                    yield ": ping\n\n"
                 time.sleep(0.4)
 
         resp = Response(stream_with_context(gen()), mimetype="text/event-stream")

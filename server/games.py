@@ -294,6 +294,8 @@ def apply_move(g, move):
             finish(g, "0-1" if b.turn else "1-0")
         else:
             finish(g, "1/2-1/2")
+    else:
+        save_game(g)
 
 
 def bot_move(g):
