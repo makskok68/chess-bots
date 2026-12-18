@@ -149,9 +149,9 @@ function updateChip() {
     chipEl.classList.add('is-over');
     return;
   }
-  const side = state.turn === 'w' ? 'белые' : 'чёрные';
+  const side = state.turn === 'w' ? 'white' : 'black';
   const who = state.turn === 'w' ? state.white : state.black;
-  let txt = `Ход ${side}`;
+  let txt = `Ply: ${side}`;
   chipEl.textContent = txt;
   chipEl.dataset.turn = state.turn;
 }
