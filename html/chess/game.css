@@ -515,14 +515,12 @@
 /* Нажатие на ход: state layer 12% + чуть светлее + микро-сжатие */
 .history__ply.is-clickable {
   cursor: pointer;
-  transition: background 150ms var(--ease-standard),
-              filter 150ms var(--ease-standard),
-              transform 150ms var(--ease-standard);
+  transition: background 100ms var(--ease-standard),
+              filter 100ms var(--ease-standard);
 }
 .history__ply.is-clickable:active {
   background: color-mix(in srgb, var(--on-surface) 12%, var(--surface-variant));
-  filter: brightness(1.12);
-  transform: scale(.96);
+  filter: brightness(1.1);
 }
 .history__ply.is-tag--brilliant { color: var(--tag-brilliant); box-shadow: inset 0 0 0 1.5px var(--tag-brilliant); }
 .history__ply.is-tag--great     { color: var(--tag-great);     box-shadow: inset 0 0 0 1.5px var(--tag-great); }
@@ -559,7 +557,7 @@
 }
 .grade-bubble.is-above { margin-top: 0; margin-bottom: 18px; }
 .grade-bubble.is-open {
-  animation: grade-in var(--dur-enter) var(--ease-emph-decel) 100ms both;
+  animation: grade-in 300ms var(--ease-emph-decel) both;
   transform-origin: var(--caret-x, 50%) top;
 }
 .grade-bubble.is-open.is-above { transform-origin: var(--caret-x, 50%) bottom; }
@@ -574,7 +572,7 @@
   background: var(--primary);
   transform-origin: var(--caret-x, 50%) center;
 }
-.grade-bubble.is-open::before { animation: grade-strip 300ms var(--ease-emph-decel) both; }
+.grade-bubble.is-open::before { animation: grade-strip 300ms var(--ease-emph-decel) both; transform-origin: var(--caret-x, 50%) center; }
 .grade-bubble.is-above::before { top: auto; bottom: -10px; }
 
 /* Нажатие: свечение на самой карточке (transition, без рестарта входа),
@@ -588,9 +586,7 @@
     drop-shadow(0 0 12px color-mix(in srgb, var(--primary) 70%, transparent));
 }
 .grade-bubble__inner { display: block; }
-.grade-bubble:active .grade-bubble__inner {
-  animation: grade-jelly 360ms var(--ease-standard);
-}
+.grade-bubble__inner.is-jelly { animation: grade-jelly 340ms var(--ease-standard); }
 
 .grade-bubble__head { font-weight: 600; }
 .grade-bubble__move { margin-right: 4px; }
