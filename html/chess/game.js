@@ -216,19 +216,22 @@ function showGradeBubble(tag, origin) {
     t.appendChild(d);
   }
   head.append(m, g, t);
-  gradeBubble.appendChild(head);
+  const inner = document.createElement('div');
+  inner.className = 'grade-bubble__inner';
+  inner.appendChild(head);
   if (tag.sf) {
     const sf = document.createElement('div');
     sf.className = 'grade-bubble__sf';
     sf.textContent = 'рыбка: ' + tag.sf;
-    gradeBubble.appendChild(sf);
+    inner.appendChild(sf);
   }
   if (tag.fix) {
     const fx = document.createElement('div');
     fx.className = 'grade-bubble__fix';
     fx.textContent = tag.fix;
-    gradeBubble.appendChild(fx);
+    inner.appendChild(fx);
   }
+  gradeBubble.appendChild(inner);
 
   gradeBubble.hidden = false;
   gradeBubble.classList.remove('is-above');
