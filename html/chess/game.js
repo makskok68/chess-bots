@@ -151,8 +151,7 @@ function updateChip() {
   }
   const side = state.turn === 'w' ? 'белые' : 'чёрные';
   const who = state.turn === 'w' ? state.white : state.black;
-  let txt = `${side}`;
-  if (myColor() === state.turn) txt = `Ход (${side})`;
+  let txt = `Ход ${side}`;
   chipEl.textContent = txt;
   chipEl.dataset.turn = state.turn;
 }
