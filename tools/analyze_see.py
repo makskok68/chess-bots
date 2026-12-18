@@ -33,6 +33,9 @@ import sys
 
 import chess
 
+sys.path.insert(0, str(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+from server.jsonio import read_json
+
 MATE_CP = 30000
 LOSS_BANDS = (50, 100, 300, 500)
 VINDICATE_PLIES = (2, 4, 6)
@@ -234,7 +237,7 @@ def collect_games(args):
             out.append(path)
         return out
     paths = sorted(glob.glob(os.path.join("games", "*.json")))
-    return [p for p in paths if _see_side(json.load(open(p, encoding="utf-8")))]
+    return [p for p in paths if _see_side(read_json(p))]
 
 
 def _see_side(record):
@@ -298,7 +301,7 @@ def fmt_cp(v):
 
 
 def analyse_game(path, sf, see, args):
-    record = json.load(open(path, encoding="utf-8"))
+    record = read_json(path)
     see_spec = _see_side(record)
     see_color = chess.WHITE if record.get("white") == see_spec else chess.BLACK
     opp = record.get("black") if see_color == chess.WHITE else record.get("white")

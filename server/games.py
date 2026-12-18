@@ -1,10 +1,11 @@
-import json
 import random
 import re
 import time
 import uuid
 
 import chess
+
+from server.jsonio import read_json, write_json
 
 from server.bots import _bots, _commentators, try_bot_move
 from server.config import GAMES_DIR
@@ -132,10 +133,7 @@ def save_game(g):
         "history_san": list(g["history_san"]),
         "updated_at": time.time(),
     }
-    path = GAMES_DIR / f"{g['id']}.json"
-    tmp = path.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8")
-    tmp.replace(path)
+    write_json(GAMES_DIR / f"{g['id']}.json", record)
     if g.get("history_tags"):
         save_anal(g)
 
@@ -143,13 +141,7 @@ def save_game(g):
 def _load_game_record(gid):
     if not re.fullmatch(r"[0-9a-f]{8}", str(gid)):
         return None
-    path = GAMES_DIR / f"{gid}.json"
-    if not path.is_file():
-        return None
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
+    return read_json(GAMES_DIR / f"{gid}.json")
 
 
 def _anal_path(gid):
@@ -159,30 +151,19 @@ def _anal_path(gid):
 def save_anal(g):
     """Оценщик ходов живёт отдельно от партии: PV рыбы раздувает JSON,
     а партии приходится синхронить каждый ход. Анализ — редкая ручка."""
-    dir_ = _anal_path(g["id"]).parent
-    dir_.mkdir(parents=True, exist_ok=True)
     from server.move_rater import compact_tags
     record = {
         "id": g["id"],
         "ply": len(g["history_san"]),
         "history_tags": compact_tags(g.get("history_tags") or []),
     }
-    path = _anal_path(g["id"])
-    tmp = path.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(record, ensure_ascii=False), encoding="utf-8")
-    tmp.replace(path)
+    write_json(_anal_path(g["id"]), record)
 
 
 def load_anal(gid):
     if not re.fullmatch(r"[0-9a-f]{8}", str(gid)):
         return None
-    path = _anal_path(gid)
-    if not path.is_file():
-        return None
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
+    return read_json(_anal_path(gid))
 
 
 def _comment_path(gid):
@@ -190,29 +171,18 @@ def _comment_path(gid):
 
 
 def save_comments(g):
-    dir_ = _comment_path(g["id"]).parent
-    dir_.mkdir(parents=True, exist_ok=True)
     record = {
         "last_comment": g.get("last_comment"),
         "last_comment_seq": g.get("last_comment_seq", 0),
         "comments": list(g.get("comments") or []),
     }
-    path = _comment_path(g["id"])
-    tmp = path.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(record, ensure_ascii=False), encoding="utf-8")
-    tmp.replace(path)
+    write_json(_comment_path(g["id"]), record)
 
 
 def load_comments(gid):
     if not re.fullmatch(r"[0-9a-f]{8}", str(gid)):
         return None
-    path = _comment_path(gid)
-    if not path.is_file():
-        return None
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
+    return read_json(_comment_path(gid))
 
 
 def _game_from_record(record):

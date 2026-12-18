@@ -88,7 +88,9 @@ class Eng:
 
 def load_game(path):
     if path.endswith(".json"):
-        g = json.load(open(path))
+        sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parent.parent))
+        from server.jsonio import read_json
+        g = read_json(path)
         return g["history_san"], g
     raise SystemExit("пока поддержан только JSON из games/")
 

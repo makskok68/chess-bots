@@ -10,12 +10,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from server.jsonio import read_json, write_json  # noqa: E402
 from server.move_rater import rate_game  # noqa: E402
 
 
 def main():
     path = Path(sys.argv[1])
-    record = json.loads(path.read_text(encoding="utf-8"))
+    record = read_json(path)
     hist = record.get("history_san") or []
     print(f"анализирую {path.name}: {len(hist)} ply...", flush=True)
     from server.move_rater import compact_tags
@@ -24,13 +25,11 @@ def main():
             "history_tags": compact_tags(tags)}
     anal_path = path.parent / "anal" / f"{record['id']}.json"
     anal_path.parent.mkdir(parents=True, exist_ok=True)
-    anal_path.write_text(json.dumps(anal, ensure_ascii=False, indent=2),
-                         encoding="utf-8")
+    write_json(anal_path, anal)
     print(f"теги: {anal_path}")
     if "history_tags" in record:
         del record["history_tags"]
-        path.write_text(json.dumps(record, ensure_ascii=False, indent=2),
-                        encoding="utf-8")
+        write_json(path, record)
     from collections import Counter
     counts = Counter(t["tag"] for t in tags)
     print("итог:", dict(counts))
