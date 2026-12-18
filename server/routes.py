@@ -9,7 +9,8 @@ from server.bots import (bot_list, commentator_list, latest_commentator_key,
 from server.config import GAMES_DIR, HTML_DIR
 from server.games import (_game_from_record, _games, _load_game_record,
                           _new_game_id, advance, apply_move, current_side,
-                          game_summary, parse_side, save_game, state)
+                          game_summary, load_anal, parse_side, save_game,
+                          state)
 
 
 def register_routes(app):
@@ -125,6 +126,13 @@ def register_routes(app):
             "comments": [c for c in comments if c.get("ply", 0) > after],
             "total": len(comments),
         })
+
+    @app.get("/api/game/<gid>/anal")
+    def api_game_anal(gid):
+        rec = load_anal(gid)
+        if rec is None:
+            return jsonify({"error": "no analysis"}), 404
+        return jsonify(rec)
 
     def _restore_game(gid):
         g = _games.get(gid)

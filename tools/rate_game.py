@@ -19,9 +19,16 @@ def main():
     hist = record.get("history_san") or []
     print(f"анализирую {path.name}: {len(hist)} ply...", flush=True)
     tags = rate_game(hist)
-    record["history_tags"] = tags
-    path.write_text(json.dumps(record, ensure_ascii=False, indent=2),
-                    encoding="utf-8")
+    anal = {"id": record["id"], "ply": len(hist), "history_tags": tags}
+    anal_path = path.parent / "anal" / f"{record['id']}.json"
+    anal_path.parent.mkdir(parents=True, exist_ok=True)
+    anal_path.write_text(json.dumps(anal, ensure_ascii=False, indent=2),
+                         encoding="utf-8")
+    print(f"теги: {anal_path}")
+    if "history_tags" in record:
+        del record["history_tags"]
+        path.write_text(json.dumps(record, ensure_ascii=False, indent=2),
+                        encoding="utf-8")
     from collections import Counter
     counts = Counter(t["tag"] for t in tags)
     print("итог:", dict(counts))

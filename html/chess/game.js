@@ -29,6 +29,25 @@ let selectedSquare = null;
 let legalMoves = [];
 let pendingPromotion = null;
 let lastHistoryKey = null;
+let analTags = [];
+let analFetching = false;
+
+/* досье оценки живёт отдельно (/api/game/<id>/anal): тянем, когда
+   история переросла известные теги */
+async function fetchAnal() {
+  if (analFetching) return;
+  analFetching = true;
+  try {
+    const res = await fetch(`/api/game/${gameId}/anal`);
+    if (res.ok) {
+      const a = await res.json();
+      analTags = a.history_tags || [];
+      lastHistoryKey = null;
+      renderHistory();
+    }
+  } catch (_) { /* анализ подождёт следующего хода */ }
+  analFetching = false;
+}
 let pollTimer = null;
 
 let moveTimes = [];
@@ -287,7 +306,7 @@ historyEl.addEventListener('scroll', hideGradeBubble, { passive: true });
 
 function renderHistory() {
   const list = (state && state.history) || [];
-  const tags = (state && state.history_tags) || [];
+  const tags = analTags;
   const usable = tags.length === list.length;
   const key = list.length + ':' + (usable ? 't' : 'r');
   if (key === lastHistoryKey) return;
@@ -461,6 +480,7 @@ function applyState(s) {
     while (shownNotices < notices.length) addToast(notices[shownNotices++]);
   }
   state = s;
+  if (s.history.length > analTags.length) fetchAnal();
   noteMoves(prevLen, s.history.length);
   if (firstState || s.history.length !== prevLen) refreshComments();
 

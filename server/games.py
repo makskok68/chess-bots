@@ -52,7 +52,6 @@ def state(g):
         "turn": "white" if b.turn else "black",
         "history": g["history_san"],
         "history_annotated": _annotated(g),
-        "history_tags": list(g.get("history_tags") or []),
         "white": g["white"],
         "black": g["black"],
         "status": g["status"],
@@ -127,19 +126,52 @@ def save_game(g):
         "commentator_key": g.get("commentator_key"),
         "ply": len(g["history_san"]),
         "history_san": list(g["history_san"]),
-        "history_tags": list(g.get("history_tags") or []),
         "updated_at": time.time(),
     }
     path = GAMES_DIR / f"{g['id']}.json"
     tmp = path.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8")
     tmp.replace(path)
+    if g.get("history_tags"):
+        save_anal(g)
 
 
 def _load_game_record(gid):
     if not re.fullmatch(r"[0-9a-f]{8}", str(gid)):
         return None
     path = GAMES_DIR / f"{gid}.json"
+    if not path.is_file():
+        return None
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def _anal_path(gid):
+    return GAMES_DIR / "anal" / f"{gid}.json"
+
+
+def save_anal(g):
+    """Оценщик ходов живёт отдельно от партии: PV рыбы раздувает JSON,
+    а партии приходится синхронить каждый ход. Анализ — редкая ручка."""
+    dir_ = _anal_path(g["id"]).parent
+    dir_.mkdir(parents=True, exist_ok=True)
+    record = {
+        "id": g["id"],
+        "ply": len(g["history_san"]),
+        "history_tags": list(g.get("history_tags") or []),
+    }
+    path = _anal_path(g["id"])
+    tmp = path.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(record, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(path)
+
+
+def load_anal(gid):
+    if not re.fullmatch(r"[0-9a-f]{8}", str(gid)):
+        return None
+    path = _anal_path(gid)
     if not path.is_file():
         return None
     try:
@@ -199,7 +231,7 @@ def _game_from_record(record):
         "white": _side_spec(record.get("white")),
         "black": _side_spec(record.get("black")),
         "history_san": list(record.get("history_san", [])),
-        "history_tags": list(record.get("history_tags") or []),
+        "history_tags": [],
         "status": record.get("status", "finished"),
         "result": record.get("result"),
         "notices": [],
@@ -217,6 +249,12 @@ def _game_from_record(record):
         g["last_comment"] = saved.get("last_comment")
         g["last_comment_seq"] = saved.get("last_comment_seq", 0)
         g["comments"] = list(saved.get("comments") or [])
+    anal = load_anal(record["id"])
+    if anal is not None:
+        g["history_tags"] = list(anal.get("history_tags") or [])
+    elif record.get("history_tags"):
+        g["history_tags"] = list(record["history_tags"])
+        save_anal(g)
     return g
 
 
