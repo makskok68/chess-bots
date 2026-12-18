@@ -34,6 +34,10 @@ def add_notice(g, text):
 def _annotated(g):
     from server.move_rater import annotated_history
     try:
+        hist = g["history_san"]
+        for t, san in zip(g.get("history_tags") or [], hist):
+            if not t.get("san"):
+                t["san"] = san
         return annotated_history(g)
     except Exception:
         return list(g["history_san"])
@@ -157,10 +161,11 @@ def save_anal(g):
     а партии приходится синхронить каждый ход. Анализ — редкая ручка."""
     dir_ = _anal_path(g["id"]).parent
     dir_.mkdir(parents=True, exist_ok=True)
+    from server.move_rater import compact_tags
     record = {
         "id": g["id"],
         "ply": len(g["history_san"]),
-        "history_tags": list(g.get("history_tags") or []),
+        "history_tags": compact_tags(g.get("history_tags") or []),
     }
     path = _anal_path(g["id"])
     tmp = path.with_suffix(".json.tmp")
@@ -249,11 +254,12 @@ def _game_from_record(record):
         g["last_comment"] = saved.get("last_comment")
         g["last_comment_seq"] = saved.get("last_comment_seq", 0)
         g["comments"] = list(saved.get("comments") or [])
+    from server.move_rater import expand_tags
     anal = load_anal(record["id"])
     if anal is not None:
-        g["history_tags"] = list(anal.get("history_tags") or [])
+        g["history_tags"] = expand_tags(anal.get("history_tags") or [])
     elif record.get("history_tags"):
-        g["history_tags"] = list(record["history_tags"])
+        g["history_tags"] = expand_tags(record["history_tags"])
         save_anal(g)
     return g
 

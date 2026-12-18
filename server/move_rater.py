@@ -37,6 +37,46 @@ GLYPH = {
 }
 
 
+# компакт-формат anal-файла: массив параллелен history_san, san не дублируется,
+# метки короткими кодами. Разворачивается обратно функцией expand_tags.
+TAG_SHORT = {
+    "brilliant": "bri", "great": "gre", "best": "bes", "excellent": "exc",
+    "inaccuracy": "inc", "mistake": "mis", "blunder": "blo", "forced": "for",
+}
+TAG_FULL = {v: k for k, v in TAG_SHORT.items()}
+
+
+def compact_tags(tags):
+    out = []
+    for t in tags:
+        e = {"move": t.get("glyph", ""), "tag": TAG_SHORT.get(t["tag"], t["tag"])}
+        if t.get("sf"):
+            e["sf"] = t["sf"]
+        if t.get("fix"):
+            e["cmt"] = t["fix"]
+        out.append(e)
+    return out
+
+
+def expand_tags(entries):
+    """Компакт -> память (rich): san/space пусть дополняет вызывающий,
+    если знает историю. Здесь — всё кроме san."""
+    out = []
+    for e in entries:
+        if "san" in e:
+            out.append(e)
+            continue
+        out.append({
+            "san": "",
+            "tag": TAG_FULL.get(e.get("tag"), e.get("tag")),
+            "glyph": e.get("move", ""),
+            "drop_wp": 0.0,
+            "sf": e.get("sf", ""),
+            "fix": e.get("cmt"),
+        })
+    return out
+
+
 def _sf_binary():
     import os
     env = os.environ.get("SF_BIN")

@@ -18,8 +18,10 @@ def main():
     record = json.loads(path.read_text(encoding="utf-8"))
     hist = record.get("history_san") or []
     print(f"анализирую {path.name}: {len(hist)} ply...", flush=True)
+    from server.move_rater import compact_tags
     tags = rate_game(hist)
-    anal = {"id": record["id"], "ply": len(hist), "history_tags": tags}
+    anal = {"id": record["id"], "ply": len(hist),
+            "history_tags": compact_tags(tags)}
     anal_path = path.parent / "anal" / f"{record['id']}.json"
     anal_path.parent.mkdir(parents=True, exist_ok=True)
     anal_path.write_text(json.dumps(anal, ensure_ascii=False, indent=2),

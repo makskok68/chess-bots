@@ -41,7 +41,17 @@ async function fetchAnal() {
     const res = await fetch(`/api/game/${gameId}/anal`);
     if (res.ok) {
       const a = await res.json();
-      analTags = a.history_tags || [];
+      const hist = (state && state.history) || [];
+      const FULL = { bri:'brilliant', gre:'great', bes:'best', exc:'excellent',
+                     inc:'inaccuracy', mis:'mistake', blo:'blunder', for:'forced' };
+      analTags = (a.history_tags || []).map((e, i) => e.san ? e : {
+        san: hist[i] || '',
+        tag: FULL[e.tag] || e.tag,
+        glyph: e.move || '',
+        drop_wp: 0,
+        sf: e.sf || '',
+        fix: e.cmt,
+      });
       lastHistoryKey = null;
       renderHistory();
     }
