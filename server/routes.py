@@ -11,7 +11,7 @@ from server.games import (_game_from_record, _games, _load_game_record,
                           _new_game_id, advance, apply_move, current_side,
                           game_summary, load_anal, parse_side, save_game,
                           state)
-
+import gzip
 
 def register_routes(app):
     # ---------- статика ----------
@@ -91,13 +91,22 @@ def register_routes(app):
     @app.get("/api/games")
     def api_games():
         games = {}
+
         for path in sorted(GAMES_DIR.glob("*.json")):
             try:
-                record = json.loads(path.read_text(encoding="utf-8"))
-            except (OSError, ValueError):
+                data = path.read_bytes()
+
+                if data[:2] == b"\x1f\x8b":
+                   data = gzip.decompress(data)
+
+                record = json.loads(data.decode("utf-8"))
+
+            except (OSError, ValueError, EOFError):
                 continue
+
             gid = record.get("id") or path.stem
             games[gid] = game_summary(record)
+
         return jsonify(games)
 
     @app.get("/api/game/<gid>/comment")
